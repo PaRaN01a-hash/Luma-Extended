@@ -1,4 +1,4 @@
-# Luna Extended
+# Luma Extended
 
 An experimental community fork of [Luma](https://github.com/funnymataleao/luma-webos-launcher) for LG webOS. Original Luma contributors retain copyright under the included MIT license. Not affiliated with LG, Luma, Nuvio, HyperHDR or WLED.
 
@@ -10,11 +10,13 @@ An experimental community fork of [Luma](https://github.com/funnymataleao/luma-w
 - Nuvio Continue Watching and Saved Library stacks, opening titles on a separately authorised Android device over local ADB and switching to its HDMI input.
 - Independent app ID: com.lunaextended.launcher.
 
-**Experimental source preview.** The personal build was tested on an LG OLED BX (webOS 5); this separately packaged fork still needs on-TV validation, including memory usage and HDMI handover. Do not replace a working default launcher with this build yet. No public IPK is promised.
+**Experimental community preview.** Version 2.2.170 launched successfully on the maintainer’s LG OLED BX (webOS 5). The renamed build still needs hardware regression testing, including memory usage and HDMI handover. Leave your original launcher installed and do not enable default-launcher takeover.
 
 [Nuvio setup and privacy notes](docs/nuvio-setup.md) · [Build notes](development.md) · [Original project](https://github.com/funnymataleao/luma-webos-launcher)
 
 ## Upstream documentation
+
+The following original Luma screenshots and feature descriptions are included for reference; they do not depict every feature of Luma Extended.
 
 # Luma: LG webOS TV Launcher
 
@@ -163,9 +165,9 @@ Root can improve HDMI detection and app inventory on supported TVs. System takeo
 
 ## Install (experimental builds only)
 
-There is no verified public Luna Extended Homebrew repository or release yet. The upstream Homebrew repository installs the original Luma, not this fork.
+Use the experimental IPKs on this repository’s [Releases](../../releases) page when available. The upstream Homebrew repository installs the original Luma, not this fork. No Homebrew feed is currently offered.
 
-The locally built package is named com.lunaextended.launcher_2.2.171_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
+The locally built package is named com.lunaextended.launcher_2.2.172_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
 
 ## Build from source
 

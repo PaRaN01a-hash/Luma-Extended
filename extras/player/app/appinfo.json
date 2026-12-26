@@ -1,10 +1,10 @@
 {
   "id": "com.lunaextended.launcher.player",
-  "version": "0.0.12",
-  "vendor": "Luna Extended",
+  "version": "0.0.13",
+  "vendor": "Luma Extended",
   "type": "web",
   "main": "index.html",
-  "title": "Luna Extended Player",
+  "title": "Luma Extended Player",
   "icon": "icon.png",
   "resolution": "1920x1080",
   "transparent": false,

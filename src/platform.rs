@@ -176,7 +176,7 @@ impl Platform {
 
 /// Luma's own player: a small web app around the TV's web video element.
 pub const WEB_PLAYER_ID: &str = "com.lunaextended.launcher.player";
-pub const INSTALL_PLAYER_MESSAGE: &str = "Install Luna Extended Player from the matching release";
+pub const INSTALL_PLAYER_MESSAGE: &str = "Install Luma Extended Player from the matching release";
 
 // webOS versions use slightly different texts for unknown application IDs.
 fn player_not_installed(error: &str) -> bool {
@@ -360,7 +360,7 @@ fn inventory_payload(envelope: &Value, field: &str) -> Result<Value, String> {
 // spawn a competing gamepad watcher, or change LG Home settings.
 fn root_features(change: Option<RootSet>) -> Result<Option<RootStatus>, String> {
     if change.is_some() {
-        return Err("System takeover and autostart are disabled in Luna Extended preview".into());
+        return Err("System takeover and autostart are disabled in Luma Extended preview".into());
     }
     let command = "if [ \"$(id -u)\" != 0 ]; then echo noroot; exit 0; fi; echo root; /usr/bin/luna-send -n 1 -w 4000 luna://com.webos.settingsservice/getSystemSettings '{\"category\":\"general\",\"keys\":[\"homeAutoLaunch\"]}'";
     // Without Homebrew Channel the exec service does not exist: no root.

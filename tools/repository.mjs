@@ -14,7 +14,7 @@ const requestedTag =
 if (requestedTag && requestedTag !== tag)
   throw new Error(`Release tag must be ${tag}, matching the packaged app version.`);
 
-const repository = process.env.GITHUB_REPOSITORY || 'PaRaN01a-hash/Luna-Extended';
+const repository = process.env.GITHUB_REPOSITORY || 'PaRaN01a-hash/Luma-Extended';
 if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error('Invalid GitHub repository name.');
 const sourceUrl = `https://github.com/${repository}`;
 const releaseUrl = `${sourceUrl}/releases/latest/download`;
@@ -34,7 +34,7 @@ if (player.id !== 'com.lunaextended.launcher.player' || player.type !== 'web') {
 const playerFilename = `${player.id}_${player.version}_all.ipk`;
 const playerBytes = await fs.readFile(path.join(output, playerFilename));
 const playerIcon = `https://raw.githubusercontent.com/${repository}/main/extras/player/app/icon.png`;
-const playerDescription = 'Companion video player for Jellyfin and Plex media playback in Luna Extended.';
+const playerDescription = 'Companion video player for Jellyfin and Plex media playback in Luma Extended.';
 const playerDescriptionFilename = 'player-description.html';
 const playerManifest = {
   id: player.id,

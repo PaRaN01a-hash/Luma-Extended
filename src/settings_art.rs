@@ -901,13 +901,13 @@ fn system(p: &mut Pen, state: &State, assets: &Assets, t: f64) {
     // Version and root badges share one width.
     let style = p.style(22., 700, false);
     let root = state.root.is_some();
-    let version = format!("Luna {}", assets.version.trim());
+    let version = format!("Luma Extended {}", assets.version.trim());
     let badges = [version.as_str(), if root { "Root" } else { "No root" }];
     for (i, label) in badges.iter().enumerate() {
-        let x = 110. + 216. * i as f32;
-        p.fill(Rect::new(x, 446., 200., 56.), 28., c(0xffffff, 0.08));
+        let (x, badge_width) = if i == 0 { (90., 310.) } else { (416., 126.) };
+        p.fill(Rect::new(x, 446., badge_width, 56.), 28., c(0xffffff, 0.08));
         let w = 24. + p.width(label, style);
-        let lx = x + (200. - w) / 2.;
+        let lx = x + (badge_width - w) / 2.;
         if i == 0 {
             p.accent(state, Rect::new(lx, 468., 12., 12.), 6., 1.);
         } else if root {

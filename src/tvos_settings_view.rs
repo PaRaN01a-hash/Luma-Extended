@@ -1706,7 +1706,7 @@ fn moonlight_steps(out: &mut Scene, state: &State) {
             "1. Install Moonlight from Homebrew Channel"
         },
         "2. Open Moonlight, pair it with your PC and pick resolution, FPS and bitrate",
-        "3. Come back and pair Luna too. The PC asks for a second PIN",
+        "3. Come back and pair Luma Extended too. The PC asks for a second PIN",
     ];
     let line = 44.;
     let x = RIGHT + S32;
@@ -1764,7 +1764,7 @@ fn moonlight_pin(out: &mut Scene, state: &State, assets: &Assets) {
         out,
         assets,
         &format!("Pair with {name}"),
-        "Luna pairs separately from the Moonlight app",
+        "Luma Extended pairs separately from the Moonlight app",
     );
     out.settings_sidebar_range = start..out.draw.len();
 
@@ -1995,7 +1995,7 @@ fn jellyfin_link(out: &mut Scene, state: &State, assets: &Assets) {
             );
         }
         out.text(
-            "Scan the QR, or open Jellyfin › Profile › Quick Connect\nand enter this code. Luna signs in by itself.",
+            "Scan the QR, or open Jellyfin › Profile › Quick Connect\nand enter this code. Luma Extended signs in by itself.",
             Rect::new(x, group_y + tile_h + S24, w, 76.),
             text(25., 500, 0.).leading(1.5),
             c(0xffffff, 0.78),
@@ -2104,7 +2104,7 @@ fn sign_in_buttons(out: &mut Scene, state: &State, buttons: [(Target, &str); 2])
 fn nuvio_link(out: &mut Scene, state: &State, assets: &Assets) {
     panels(out, MAX_HEIGHT);
     let start=out.draw.len();
-    sign_in_qr(out,assets,&state.nuvio.qr,"Nuvio account","Scan with your phone to link Luna Extended");
+    sign_in_qr(out,assets,&state.nuvio.qr,"Nuvio account","Scan with your phone to link Luma Extended");
     out.settings_sidebar_range=start..out.draw.len();
     if !state.nuvio.profiles.is_empty() {
         for (i,(_,name)) in state.nuvio.profiles.iter().enumerate() {
@@ -2248,7 +2248,7 @@ fn stack_config(out: &mut Scene, state: &State, assets: &Assets, i: usize) {
             } else if jellyfin {
                 ("Sign out", Some(account.as_str()), false)
             } else {
-                ("Unpair Luna", Some("Delete Luna credentials"), false)
+                ("Unpair Luma Extended", Some("Delete Luma Extended credentials"), false)
             },
             ("Remove", None, false),
         ];

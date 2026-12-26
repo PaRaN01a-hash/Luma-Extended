@@ -71,7 +71,7 @@ fn pair(p:&Path,g:u64)->Option<Vec<(u32,String)>>{
     let a=agent();let k=key(&a)?;
     if p.exists(){let t=session(&a,&k,p,g)?;return profiles(&a,&k,&t)}
     let nonce=crate::phone_link::random_hex();
-    let v=rpc(&a,&k,&k,"start_device_login_session",json!({"p_device_nonce":nonce,"p_device_name":"Luna Extended","p_device_type":"tv","p_redirect_base_url":"https://nuvio.tv/link"}))?;
+    let v=rpc(&a,&k,&k,"start_device_login_session",json!({"p_device_nonce":nonce,"p_device_name":"Luma Extended","p_device_type":"tv","p_redirect_base_url":"https://nuvio.tv/link"}))?;
     let v=v.as_array().and_then(|a|a.first()).unwrap_or(&v);
     let code=v["device_code"].as_str()?;
     let uri=v["verification_uri_complete"].as_str()?;

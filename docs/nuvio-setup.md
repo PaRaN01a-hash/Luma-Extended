@@ -1,10 +1,10 @@
 # Nuvio Android TV handover (experimental)
 
-Luna Extended does not play Nuvio content itself. It displays up to 20 titles per row from an unlocked Nuvio profile and opens the selected title on a separate Android TV device. The TV switches HDMI only after a successful ADB launch. Use devices and content you are authorised to access.
+Luma Extended does not play Nuvio content itself. It displays up to 20 titles per row from an unlocked Nuvio profile and opens the selected title on a separate Android TV device. The TV switches HDMI only after a successful ADB launch. Use devices and content you are authorised to access.
 
 1. Connect the LG TV and Android box to the same trusted local network. Enable Android developer options and legacy TCP ADB debugging. Do not forward the ADB port through your router. TLS wireless debugging pairing is not supported.
 2. On a computer with Android platform-tools, create a dedicated key using adb keygen luma_adbkey. Keep both generated key files private.
-3. Launch Luna Extended once. Find its preferences.json directory (typically /media/developer/com.lunaextended.launcher/). Create a nuvio-adb directory inside it and securely transfer the two key files there.
+3. Launch Luma Extended once. Find its preferences.json directory (typically /media/developer/com.lunaextended.launcher/). Create a nuvio-adb directory inside it and securely transfer the two key files there.
 4. In nuvio-adb, create plain text files: host (the Android box's private IPv4 address, e.g. 192.168.1.50), hdmi (actual input number 1–4), and optionally port (default 5555).
 5. Match the owner/group of preferences.json. From that directory, as root on the TV:
 

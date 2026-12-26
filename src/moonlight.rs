@@ -343,7 +343,7 @@ impl Service {
                                 }));
                             let result = attempt.unwrap_or_else(|_| {
                                 log_phase(0, "pair worker panicked");
-                                Err("Pairing failed inside Luna. Try again.".into())
+                                Err("Pairing failed inside Luma Extended. Try again.".into())
                             });
                             let was_cancelled = flag.load(Ordering::SeqCst);
                             {
@@ -1347,7 +1347,7 @@ fn pair(
     let private = RsaPrivateKey::from_pkcs8_pem(&link.client_key_pem).map_err(|e| e.to_string())?;
     let mut signed = secret.clone();
     signed.extend_from_slice(&SigningKey::<Sha256>::new(private).sign(&secret).to_vec());
-    let _ = updates.send(Update::PairProgress("Step 4/5: authorizing Luna…".into()));
+    let _ = updates.send(Update::PairProgress("Step 4/5: authorizing Luma Extended…".into()));
     phase(
         &link,
         4,
@@ -1455,7 +1455,7 @@ fn load_cached(root: &Path, uuid: &str) -> (Vec<StackItem>, Vec<Game>) {
 }
 fn fetch(link: &MoonlightLink, root: &Path) -> Result<(Vec<StackItem>, Vec<Game>), String> {
     if !link.paired {
-        return Err("Luna is not paired with Sunshine".into());
+        return Err("Luma Extended is not paired with Sunshine".into());
     }
     let raw = https(
         link,

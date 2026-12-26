@@ -3952,7 +3952,7 @@ impl State {
                                 }
                             }
                             self.moonlight_games.clear();
-                            self.moonlight_status = Some("Luna unpaired".into());
+                            self.moonlight_status = Some("Luma Extended unpaired".into());
                         }
                         6 => {
                             self.preferences.stacks.remove(i);
