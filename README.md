@@ -237,10 +237,6 @@ Luma started as a fork of **[ecklf/lg-luma](https://github.com/ecklf/lg-luma)** 
 
 Also thanks to [webOS Homebrew](https://www.webosbrew.org/), [Moonlight](https://moonlight-stream.org/), [Sunshine](https://github.com/LizardByte/Sunshine) / [Apollo](https://github.com/ClassicOldSong/Apollo), [Jellyfin](https://jellyfin.org/) and [Home Assistant](https://www.home-assistant.io/).
 
-## How this was made
-
-Most of the code in this fork was written with AI coding assistants (Claude Code and OpenAI Codex), directed and tested on a real LG OLED C1 by the maintainer. Every change was checked on the TV before release.
-
 ## License
 
 [MIT](license). Original copyright © 2026 Luma contributors.
