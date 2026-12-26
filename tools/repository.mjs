@@ -34,7 +34,7 @@ if (player.id !== 'com.lunaextended.launcher.player' || player.type !== 'web') {
 const playerFilename = `${player.id}_${player.version}_all.ipk`;
 const playerBytes = await fs.readFile(path.join(output, playerFilename));
 const playerIcon = `https://raw.githubusercontent.com/${repository}/main/extras/player/app/icon.png`;
-const playerDescription = 'Companion video player for Jellyfin and Plex media playback in Luma.';
+const playerDescription = 'Companion video player for Jellyfin and Plex media playback in Luna Extended.';
 const playerDescriptionFilename = 'player-description.html';
 const playerManifest = {
   id: player.id,

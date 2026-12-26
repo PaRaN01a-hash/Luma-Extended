@@ -1,10 +1,10 @@
 {
   "id": "com.lunaextended.launcher.aerials",
-  "version": "0.1.1",
-  "vendor": "Luma",
+  "version": "0.1.2",
+  "vendor": "Luna Extended",
   "type": "web",
   "main": "index.html",
-  "title": "Luma Aerials",
+  "title": "Luna Extended Aerials",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "resolution": "1920x1080",

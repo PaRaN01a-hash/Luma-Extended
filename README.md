@@ -165,7 +165,7 @@ Root can improve HDMI detection and app inventory on supported TVs. System takeo
 
 There is no verified public Luna Extended Homebrew repository or release yet. The upstream Homebrew repository installs the original Luma, not this fork.
 
-The locally built package is named com.lunaextended.launcher_2.2.170_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
+The locally built package is named com.lunaextended.launcher_2.2.171_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
 
 ## Build from source
 

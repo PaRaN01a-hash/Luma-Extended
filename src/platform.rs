@@ -176,7 +176,7 @@ impl Platform {
 
 /// Luma's own player: a small web app around the TV's web video element.
 pub const WEB_PLAYER_ID: &str = "com.lunaextended.launcher.player";
-pub const INSTALL_PLAYER_MESSAGE: &str = "Install Luma Player from Homebrew Channel";
+pub const INSTALL_PLAYER_MESSAGE: &str = "Install Luna Extended Player from the matching release";
 
 // webOS versions use slightly different texts for unknown application IDs.
 fn player_not_installed(error: &str) -> bool {

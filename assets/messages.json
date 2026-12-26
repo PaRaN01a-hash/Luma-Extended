@@ -28,11 +28,11 @@
     "pt": "Ajustes"
   },
   "settingsRegion": {
-    "en": "Luma settings",
-    "de": "Luma-Einstellungen",
-    "es": "Ajustes de Luma",
-    "zh": "Luma 设置",
-    "pt": "Ajustes do Luma"
+    "en": "Luna settings",
+    "de": "Luna-Einstellungen",
+    "es": "Ajustes de Luna",
+    "zh": "Luna 设置",
+    "pt": "Ajustes do Luna"
   },
   "mainNavigation": {
     "en": "Main navigation",
@@ -1106,10 +1106,10 @@
     "pt": "Card de teste para rolagem; não abre nenhum app."
   },
   "appsRetryHint": {
-    "en": "Luma will try again on its own.",
-    "de": "Luma versucht es gleich selbst noch einmal.",
-    "es": "Luma lo volverá a intentar sola.",
-    "zh": "Luma 会自动重试。",
-    "pt": "A Luma vai tentar de novo sozinha."
+    "en": "Luna will try again on its own.",
+    "de": "Luna versucht es gleich selbst noch einmal.",
+    "es": "Luna lo volverá a intentar sola.",
+    "zh": "Luna 会自动重试。",
+    "pt": "A Luna vai tentar de novo sozinha."
   }
 }
