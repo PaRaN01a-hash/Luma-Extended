@@ -1,0 +1,201 @@
+//! Nuvio account stacks. Network and Android handover run off the SDL thread.
+use crate::{state::{State,Target,SettingsLevel},stacks::{StackItem,StackConfig}};
+use serde_json::{Value,json};
+use std::{path::{Path,PathBuf},sync::{OnceLock,Mutex,mpsc,atomic::{AtomicU64,Ordering}},time::{Instant,Duration,SystemTime,UNIX_EPOCH},thread,fs};
+pub const COLLECTIONS: [(&str,&str);2] = [("continue","Nuvio · Continue watching"),("library","Nuvio · Saved library")];
+#[derive(Default)]
+pub struct Ui {
+    pub code: String, pub qr: Vec<Vec<bool>>, pub status: String,
+    pub profiles: Vec<(u32,String)>, pub linked: bool, pub busy: bool,
+    initialized: bool, refreshing: bool, last: Option<Instant>, generation:u64,
+    launching:bool,
+}
+enum Update { Code(String,String), Profiles(Vec<(u32,String)>), Rows(u32,Vec<StackItem>,Vec<StackItem>), Failure(String), Launch(bool), SignedOut }
+type Msg=(u64,Update);
+fn channel()-> &'static (mpsc::Sender<Msg>,Mutex<mpsc::Receiver<Msg>>) {
+    static C:OnceLock<(mpsc::Sender<Msg>,Mutex<mpsc::Receiver<Msg>>)>=OnceLock::new();
+    C.get_or_init(||{let (s,r)=mpsc::channel();(s,Mutex::new(r))})
+}
+static GENERATION:AtomicU64=AtomicU64::new(0);
+static SESSION_LOCK:Mutex<()>=Mutex::new(());
+fn current(g:u64)->bool { GENERATION.load(Ordering::SeqCst)==g }
+fn emit(g:u64,u:Update){let _=channel().0.send((g,u));}
+fn agent()->ureq::Agent { ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(8))).max_redirects(0).proxy(None).build().new_agent() }
+const BASE:&str="https://api.nuvio.tv";
+fn parse(mut r:ureq::http::Response<ureq::Body>)->Option<Value>{
+    serde_json::from_str(&r.body_mut().with_config().limit(2*1024*1024).read_to_string().ok()?).ok()
+}
+fn get(a:&ureq::Agent,url:&str)->Option<Value>{parse(a.get(url).call().ok()?)}
+fn post(a:&ureq::Agent,path:&str,key:&str,token:&str,body:Value)->Option<Value>{
+    parse(a.post(&format!("{BASE}{path}")).header("apikey",key).header("Authorization",&format!("Bearer {token}")).header("Content-Type","application/json").send(body.to_string().as_bytes()).ok()?)
+}
+fn key(a:&ureq::Agent)->Option<String>{
+    let v=get(a,&format!("{BASE}/.well-known/nuvio"))?;
+    if v["backend_url"].as_str()!=Some(BASE){return None}
+    Some(v["publishable_key"].as_str()?.to_owned())
+}
+fn file(p:&Path)->PathBuf{p.with_file_name("nuvio-session.json")}
+fn now()->u64{SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()}
+fn save(p:&Path,v:&Value,g:u64)->Option<()> {
+    use std::io::Write;
+    use std::os::unix::fs::OpenOptionsExt;
+    let _lock=SESSION_LOCK.lock().ok()?;
+    if !current(g){return None}
+    let tmp=p.with_extension("tmp");
+    let _=fs::remove_file(&tmp);
+    let mut f=fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&tmp).ok()?;
+    f.write_all(v.to_string().as_bytes()).ok()?;
+    f.sync_all().ok()?;
+    fs::rename(tmp,p).ok()
+}
+fn session(a:&ureq::Agent,k:&str,p:&Path,g:u64)->Option<String>{
+    let s:Value=serde_json::from_slice(&fs::read(p).ok()?).ok()?;
+    if s["expires_at"].as_u64().unwrap_or(0)>now()+120 {return Some(s["access_token"].as_str()?.into())}
+    let mut v=post(a,"/auth/v1/token?grant_type=refresh_token",k,k,json!({"refresh_token":s["refresh_token"]}))?;
+    v["expires_at"]=json!(now()+v["expires_in"].as_u64().unwrap_or(1800));
+    save(p,&v,g)?;
+    Some(v["access_token"].as_str()?.into())
+}
+fn rpc(a:&ureq::Agent,k:&str,t:&str,name:&str,v:Value)->Option<Value>{post(a,&format!("/rest/v1/rpc/{name}"),k,t,v)}
+fn profiles(a:&ureq::Agent,k:&str,t:&str)->Option<Vec<(u32,String)>>{
+    let p=rpc(a,k,t,"sync_pull_profiles",json!({}))?;
+    let l=rpc(a,k,t,"sync_pull_profile_locks",json!({}))?;
+    let locks=l.as_array()?;
+    Some(p.as_array()?.iter().filter_map(|v|{
+        let id=u32::try_from(v["profile_index"].as_u64()?).ok()?;
+        if !locks.iter().any(|l|l["profile_index"].as_u64()==Some(id as u64)&&l["pin_enabled"].as_bool()==Some(false)) || v["pin_enabled"].as_bool()==Some(true){return None}
+        Some((id,v["name"].as_str()?.to_owned()))
+    }).take(6).collect())
+}
+fn pair(p:&Path,g:u64)->Option<Vec<(u32,String)>>{
+    let a=agent();let k=key(&a)?;
+    if p.exists(){let t=session(&a,&k,p,g)?;return profiles(&a,&k,&t)}
+    let nonce=crate::phone_link::random_hex();
+    let v=rpc(&a,&k,&k,"start_device_login_session",json!({"p_device_nonce":nonce,"p_device_name":"Luma","p_device_type":"tv","p_redirect_base_url":"https://nuvio.tv/link"}))?;
+    let v=v.as_array().and_then(|a|a.first()).unwrap_or(&v);
+    let code=v["device_code"].as_str()?;
+    let uri=v["verification_uri_complete"].as_str()?;
+    if !uri.starts_with("https://nuvio.tv/"){return None}
+    emit(g,Update::Code(v["user_code"].as_str()?.into(),uri.into()));
+    let step=Duration::from_secs(v["poll_interval_seconds"].as_u64().unwrap_or(5).clamp(2,15));
+    let start=Instant::now();
+    while current(g)&&start.elapsed()<Duration::from_secs(600){
+        thread::sleep(step);
+        if !current(g){return None}
+        let v=rpc(&a,&k,&k,"poll_tv_login_session",json!({"p_code":code,"p_device_nonce":nonce}))?;
+        let v=v.as_array().and_then(|a|a.first()).unwrap_or(&v);
+        match v["status"].as_str()? {
+            "pending"=>continue,
+            "approved"=>{
+                if !current(g){return None}
+                let mut v=post(&a,"/functions/v1/tv-logins-exchange",&k,&k,json!({"code":code,"device_nonce":nonce}))?;
+                v["expires_at"]=json!(now()+v["expires_in"].as_u64().unwrap_or(1800));
+                let t=v["access_token"].as_str()?.to_owned();
+                v["refresh_token"].as_str()?;
+                save(p,&v,g)?;
+                return profiles(&a,&k,&t)
+            },_=>return None
+        }
+    }
+    None
+}
+fn media_id(v:&Value)->Option<(i64,String,String)> {
+    let id=v["content_id"].as_str()?;
+    let digits=id.strip_prefix("tt")?;
+    if !(7..=12).contains(&digits.len())||!digits.bytes().all(|b|b.is_ascii_digit()){return None}
+    let ty=match v["content_type"].as_str()?{"movie"=>"movie","series"|"tv"=>"series",_=>return None};
+    let n=digits.parse::<i64>().ok()?;
+    if format!("{n:07}")!=digits{return None}
+    Some((n*2+i64::from(ty=="series"),id.into(),ty.into()))
+}
+fn uri(id:i64)->String{format!("nuvio://{}/tt{:07}",if id%2==0{"movie"}else{"series"},id/2)}
+fn cards(a:&ureq::Agent,cache:&Path,rows:&[Value],library:&[Value],progress:bool,g:u64)->Vec<StackItem>{
+    let mut out=Vec::new();
+    for v in rows {
+        if !current(g)||out.len()>=20{break}
+        if progress {
+            let pos=v["position"].as_f64().unwrap_or(0.);
+            let dur=v["duration"].as_f64().unwrap_or(0.);
+            if pos<=0.||dur<=0.||pos/dur>=0.95{continue}
+        }
+        let Some((id,imdb,ty))=media_id(v) else {continue};
+        if out.iter().any(|i:&StackItem|i.id==id){continue}
+        let m=library.iter().find(|l|l["content_id"]==v["content_id"]).unwrap_or(v);
+        let meta=if m["name"].as_str().is_none(){get(a,&format!("https://v3-cinemeta.strem.io/meta/{ty}/{imdb}.json")).unwrap_or_default()}else{Value::Null};
+        let title=m["name"].as_str().or_else(||meta["meta"]["name"].as_str()).unwrap_or(&imdb).to_owned();
+        // Fixed public poster host, never send account credentials to artwork providers.
+        let poster=crate::media::download_as(a,cache,&imdb,&format!("https://images.metahub.space/poster/medium/{imdb}/img"));
+        out.push(StackItem{title,poster,id});
+    }
+    out
+}
+fn rows(p:&Path,profile:u32,g:u64)->Option<(Vec<StackItem>,Vec<StackItem>)>{
+    let a=agent();let k=key(&a)?;let t=session(&a,&k,p,g)?;
+    if !profiles(&a,&k,&t)?.iter().any(|v|v.0==profile){return None}
+    let w=rpc(&a,&k,&t,"sync_pull_watch_progress",json!({"p_profile_id":profile,"p_limit":200}))?;
+    let l=rpc(&a,&k,&t,"sync_pull_library",json!({"p_profile_id":profile,"p_limit":100,"p_offset":0}))?;
+    let mut w=w.as_array()?.clone();let l=l.as_array()?;
+    w.sort_by_key(|v|std::cmp::Reverse(v["last_watched"].as_i64().unwrap_or(0)));
+    let cache=p.with_file_name("nuvio-posters");fs::create_dir_all(&cache).ok()?;
+    Some((cards(&a,&cache,&w,l,true,g),cards(&a,&cache,l,l,false,g)))
+}
+fn clear_rows(s:&mut State){for (i,stack) in s.preferences.stacks.iter().enumerate(){if stack.source=="nuvio"{if let Some(v)=s.stack_items.get_mut(i){v.clear()}}}}
+pub fn link(s:&mut State,p:&Path){
+    if s.nuvio.status=="Signing out…"{return}
+    cancel(s);
+    s.nuvio.busy=true;s.nuvio.status="Connecting to Nuvio…".into();s.nuvio.profiles.clear();
+    let g=s.nuvio.generation;let p=file(p);
+    thread::spawn(move||match pair(&p,g){Some(v)=>emit(g,Update::Profiles(v)),None=>emit(g,Update::Failure("Nuvio sign-in could not complete. Try again or sign out.".into()))});
+}
+pub fn cancel(s:&mut State){s.nuvio.generation=GENERATION.fetch_add(1,Ordering::SeqCst)+1;s.nuvio.busy=false;s.nuvio.refreshing=false;s.nuvio.code.clear();s.nuvio.qr.clear();s.nuvio.last=None;}
+pub fn select(s:&mut State,p:&Path,i:usize){
+    let Some((id,_))=s.nuvio.profiles.get(i) else{return};
+    s.preferences.nuvio_profile=Some(*id);clear_rows(s);s.nuvio.last=None;
+    let mut first=None;
+    for (collection,_) in COLLECTIONS {
+        if let Some(i)=s.preferences.stacks.iter().position(|v|v.source=="nuvio"&&v.collection==collection){first=first.or(Some(i));continue}
+        let mut stack=StackConfig{source:"nuvio".into(),collection:collection.into(),..Default::default()};
+        stack.name=crate::stacks::row_title(&stack);first=first.or(Some(s.preferences.stacks.len()));s.preferences.stacks.push(stack);s.stack_items.push(vec![]);
+    }
+    let _=crate::storage::save(p,&s.preferences);
+    if let Some(i)=first{s.server_linked(i)}
+    s.notify("Nuvio profile connected");
+}
+pub fn sign_out(s:&mut State,p:&Path){
+    cancel(s);let g=s.nuvio.generation;let p2=file(p);
+    s.preferences.nuvio_profile=None;clear_rows(s);s.nuvio.profiles.clear();s.nuvio.linked=false;s.nuvio.status="Signing out…".into();s.nuvio.busy=true;s.change_focus(Target::NuvioCancel);
+    let _=crate::storage::save(p,&s.preferences);
+    thread::spawn(move||{let _guard=SESSION_LOCK.lock().unwrap();if current(g){let _=fs::remove_file(p2);emit(g,Update::SignedOut)}});
+}
+pub fn refresh(s:&mut State){s.nuvio.last=None;}
+pub fn launch(s:&mut State,p:&Path,id:i64){
+    if s.nuvio.launching||s.launching{return}
+    s.nuvio.launching=true;s.launching=true;
+    let p=p.with_file_name("nuvio-adb");let g=s.nuvio.generation;
+    thread::spawn(move||{
+        let ok=std::env::current_exe().ok().and_then(|exe|Some(exe.parent()?.join("assets/nuvio-adb.cjs"))).and_then(|script|std::process::Command::new("/usr/bin/node").arg(script).arg(p).arg(uri(id)).output().ok()).is_some_and(|o|o.status.success());
+        emit(g,Update::Launch(ok));
+    });
+}
+pub fn tick(s:&mut State,p:&Path,platform:&crate::platform::Platform,visible:bool){
+    if !s.nuvio.initialized {s.nuvio.initialized=true;s.nuvio.linked=file(p).exists();}
+    while let Ok((g,u))=channel().1.lock().unwrap().try_recv(){
+        if g!=s.nuvio.generation {continue}
+        s.dirty=true;
+        match u {
+            Update::Code(code,uri)=>{s.nuvio.code=code;s.nuvio.qr=crate::phone_link::qr_matrix(&uri);s.nuvio.status="Waiting for approval on your phone…".into();}
+            Update::Profiles(v)=>{s.nuvio.linked=true;s.nuvio.busy=false;s.nuvio.code.clear();s.nuvio.qr.clear();s.nuvio.status=if v.is_empty(){"No unlocked profiles found".into()}else{"Choose your Nuvio profile".into()};s.nuvio.profiles=v;if s.settings_level==SettingsLevel::NuvioLink&&!s.nuvio.profiles.is_empty(){s.change_focus(Target::NuvioProfile(0))}}
+            Update::Rows(id,a,b)=>{s.nuvio.refreshing=false;if s.preferences.nuvio_profile==Some(id){for(i,stack) in s.preferences.stacks.iter().enumerate(){if stack.source=="nuvio"{if s.stack_items.len()<=i{s.stack_items.resize(i+1,vec![])}s.stack_items[i]=if stack.collection=="continue"{a.clone()}else{b.clone()}}}}}
+            Update::Failure(msg)=>{if s.nuvio.refreshing{clear_rows(s);}s.nuvio.busy=false;s.nuvio.refreshing=false;s.nuvio.status=msg;s.nuvio.linked=file(p).exists();}
+            Update::Launch(ok)=>{s.nuvio.launching=false;s.launching=false;if ok{ s.launching=true;platform.send(crate::platform::Request::Launch("com.webos.app.hdmi1".into()));}else{s.notify("Nuvio launch failed: check Android box and ADB key");}}
+            Update::SignedOut=>{s.nuvio.busy=false;s.nuvio.status="Signed out".into();s.change_focus(Target::NuvioNewCode);}
+        }
+    }
+    if visible&&s.page==crate::state::Page::Home&&!s.nuvio.busy&&!s.nuvio.refreshing&&s.nuvio.linked&&s.preferences.stacks.iter().any(|r|r.source=="nuvio"&&r.show)&&s.nuvio.last.is_none_or(|t|t.elapsed()>=Duration::from_secs(300)){
+        if let Some(id)=s.preferences.nuvio_profile {
+            s.nuvio.last=Some(Instant::now());s.nuvio.refreshing=true;let p=file(p);let g=s.nuvio.generation;
+            thread::spawn(move||match rows(&p,id,g){Some((a,b))=>emit(g,Update::Rows(id,a,b)),None=>emit(g,Update::Failure("Nuvio sync unavailable; check account in Settings".into()))});
+        }
+    }
+}
+#[cfg(test)] mod tests {use super::*;#[test]fn deep_links(){let v=json!({"content_id":"tt0133093","content_type":"movie"});let (id,_,_)=media_id(&v).unwrap();assert_eq!(uri(id),"nuvio://movie/tt0133093");assert!(media_id(&json!({"content_id":"tt1;bad","content_type":"movie"})).is_none());}}
