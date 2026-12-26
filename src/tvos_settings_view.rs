@@ -586,6 +586,7 @@ fn wallpaper(out: &mut Scene, state: &State, assets: &Assets) {
             },
             true,
         ),
+        (Target::WallpaperMenu(1), "Photos", format!("{} photos", BACKGROUNDS.len()+state.custom_wallpapers.photos.len()), true),
         (
             Target::WallpaperMenu(2),
             "Videos",
@@ -625,27 +626,14 @@ fn wallpaper(out: &mut Scene, state: &State, assets: &Assets) {
             },
         );
     }
-    let help_y = TOP + S24 + 4. * STEP + S16;
-    out.shape(
-        Rect::new(RIGHT + S24, help_y, WIDTH - S48, 120.),
-        CELL_RADIUS,
-        c(0xffffff, 0.07),
-    );
-    out.text(
-        "Choose whole sources, single categories or individual clips.",
-        Rect::new(RIGHT + S48, help_y + S16, WIDTH - S48 - S48, 40.),
-        text(25., 500, 0.),
-        c(0xffffff, 0.74),
-        false,
-    );
-    out.text(
-        "Only selected clips play.",
-        Rect::new(RIGHT + S48, help_y + S64, WIDTH - S48 - S48, 40.),
-        text(25., 500, 0.),
-        c(0xffffff, 0.74),
-        false,
-    );
     let preview_start = out.draw.len();
+    if state.preferences.background != "video" {
+        let w=LEFT_W-2.*S24;
+        out.image(super::wallpaper_path(state,assets,&state.preferences.background),Rect::new(LEFT+S24,TOP+S24+BACK_SIZE+S16,w,w*9./16.),MEDIA_RADIUS,false);
+        out.text("Photo wallpaper",Rect::new(LEFT+S24,TOP+S24+BACK_SIZE+S16+w*9./16.+S24,w,44.),text(31.,600,0.),WHITE,true);
+        out.settings_sidebar_range=preview_start..out.draw.len();
+        return;
+    }
     let thumb_w = (LEFT_W - S48 - 2. * S8) / 3.;
     let thumb_h = thumb_w * 9. / 16.;
     for (pos, index) in selected.iter().take(6).enumerate() {
@@ -1345,14 +1333,7 @@ fn appearance(out: &mut Scene, state: &State, assets: &Assets) {
         357.75,
     );
     out.image(
-        assets.path(format!(
-            "wallpapers/{}.jpg",
-            if state.preferences.background == "video" {
-                "dunes"
-            } else {
-                &state.preferences.background
-            }
-        )),
+        super::wallpaper_path(state,assets,if state.preferences.background=="video" {"dunes"} else {&state.preferences.background}),
         p,
         18.,
         false,
@@ -2532,34 +2513,40 @@ pub(super) fn render(out: &mut Scene, state: &State, assets: &Assets) {
                 );
             }
         }
+        SettingsLevel::WallpaperUpload => {
+            panels(out,MAX_HEIGHT);
+            sign_in_qr(out,assets,&state.custom_wallpapers.qr,"Upload custom wallpapers","Scan with your phone");
+            out.text("1. Connect your phone to the same Wi-Fi.",Rect::new(RIGHT+S32,TOP+S64,WIDTH-2.*S32,54.),text(30.,600,0.),WHITE,false);
+            out.text("2. Scan the QR code and choose your photo.",Rect::new(RIGHT+S32,TOP+S64+72.,WIDTH-2.*S32,54.),text(30.,600,0.),WHITE,false);
+            out.text("3. Preview, crop or fit, then upload.",Rect::new(RIGHT+S32,TOP+S64+144.,WIDTH-2.*S32,54.),text(30.,600,0.),WHITE,false);
+            out.text("Local link expires after 5 minutes.",Rect::new(RIGHT+S32,TOP+S64+242.,WIDTH-2.*S32,54.),text(26.,500,0.),c(0xffffff,0.7),false);
+            out.text(&state.custom_wallpapers.status,Rect::new(RIGHT+S32,TOP+S64+315.,WIDTH-2.*S32,65.),text(27.,600,0.),WHITE,false);
+            cell(out,state,assets,Target::WallpaperUploadDone,Rect::new(RIGHT+S24,TOP+MAX_HEIGHT-110.,WIDTH-2.*S24,80.),CellContent{name:"Done",value:None,desc:None,chevron:false,checked:false,partial:false});
+        }
         SettingsLevel::WallpaperPhotos => {
             glass(out, Rect::new(LEFT, TOP, 1920. - 2. * EDGE, MAX_HEIGHT));
-            for (i, (id, _)) in BACKGROUNDS.iter().enumerate() {
+            let button=Rect::new(LEFT+S24+BACK_SIZE+S16,TOP+S24,840.,BACK_SIZE);
+            let (r,t)=focus(state,&Target::WallpaperUpload,button,0.02);
+            out.shape(r,CELL_RADIUS,c(0xffffff,0.12));
+            out.focus_ring(r,CELL_RADIUS,t,state);
+            out.text("Upload / manage custom photos",Rect::new(r.x,r.y+8.,r.w,40.),text(29.,600,0.),WHITE,true);
+            out.control(Target::WallpaperUpload,button,false);
+            out.text(&format!("{} / {} custom photos",state.custom_wallpapers.photos.len(),crate::custom_wallpaper::MAX_PHOTOS),Rect::new(LEFT+1040.,TOP+S32,600.,42.),text(25.,500,0.),WHITE,false);
+            out.draw.push(Draw::Clip(Some(Rect::new(LEFT+S8,TOP+96.,1920.-2.*EDGE-S16,MAX_HEIGHT-104.))));
+            let items=BACKGROUNDS.iter().map(|(id,_)|(*id,state.preferences.language.wallpaper(id).to_string(),assets.path(format!("thumbnails/{id}.jpg"))))
+                .chain(state.custom_wallpapers.photos.iter().filter_map(|p|Some((p.id.as_str(),p.name.clone(),state.custom_wallpapers.path(&p.id,true)?))));
+            for (i,(id,name,path)) in items.enumerate() {
                 let x = LEFT + S24 + (i % 4) as f32 * (408. + S16);
                 let y = TOP + S48 + S64 + (i / 4) as f32 * (230. + S48) - state.scroll;
                 let r = Rect::new(x, y, 408., 230.);
-                out.image(
-                    assets.path(format!("thumbnails/{id}.jpg")),
-                    r,
-                    MEDIA_RADIUS,
-                    false,
-                );
-                out.text(
-                    state.preferences.language.wallpaper(id),
-                    Rect::new(x, y + 230. + S8, 408., 45.),
-                    text(25., 600, 0.),
-                    WHITE,
-                    false,
-                );
-                if state.focus == Target::Background(i) {
-                    out.focus_ring(r, MEDIA_RADIUS, 1., state);
-                }
-                out.control(
-                    Target::Background(i),
-                    Rect::new(x, y, 408., 230. + S48),
-                    true,
-                );
+                out.control(Target::Background(i),Rect::new(x,y,408.,230.+S48),true);
+                if !(TOP-300. ..=TOP+MAX_HEIGHT).contains(&y){continue}
+                out.image(path,r,MEDIA_RADIUS,false);
+                out.text(&trunc(assets,&name,text(25.,600,0.),408.),Rect::new(x,y+230.+S8,408.,45.),text(25.,600,0.),WHITE,false);
+                out.focus_ring(r,MEDIA_RADIUS,state.focus_level(&Target::Background(i)),state);
+                dot(out,state,r.x+r.w-48.,r.y+S8,state.preferences.background==id,false,false);
             }
+            out.draw.push(Draw::Clip(Some(Rect::new(64.,0.,1792.,state.main_bottom()))));
         }
         _ => {}
     }

@@ -49,6 +49,10 @@ const MAIN_TOP: f32 = 108.8;
 const FACE_HEIGHT: f32 = 154.4;
 const GRID_PITCH: f32 = 296.4;
 
+pub(super) fn wallpaper_path(state:&State,assets:&Assets,id:&str)->String {
+    state.custom_wallpapers.path(id,false).unwrap_or_else(||assets.path(format!("wallpapers/{}.jpg",if crate::custom_wallpaper::valid_id(id){"dunes"}else{id})))
+}
+
 pub struct Assets {
     pub root: PathBuf,
     pub version: String,
@@ -673,14 +677,14 @@ pub fn scene_with_pill(
         );
     } else if let Some((previous, start)) = &state.previous_background {
         out.image(
-            assets.path(format!("wallpapers/{previous}.jpg")),
+            wallpaper_path(state,assets,previous),
             Rect::new(0., 0., 1920., 1080.),
             0.,
             false,
         );
         let alpha = (start.elapsed().as_secs_f32() / 0.4).min(1.);
         out.draw.push(Draw::TintedImage(
-            assets.path(format!("wallpapers/{}.jpg", state.preferences.background)),
+            wallpaper_path(state,assets,&state.preferences.background),
             Rect::new(0., 0., 1920., 1080.),
             0.,
             false,
@@ -688,7 +692,7 @@ pub fn scene_with_pill(
         ));
     } else {
         out.image(
-            assets.path(format!("wallpapers/{}.jpg", state.preferences.background)),
+            wallpaper_path(state,assets,&state.preferences.background),
             Rect::new(0., 0., 1920., 1080.),
             0.,
             false,
@@ -706,7 +710,7 @@ pub fn scene_with_pill(
         )
     } else {
         (
-            assets.path(format!("wallpapers/{}.jpg", state.preferences.background)),
+            wallpaper_path(state,assets,&state.preferences.background),
             [dim, dim, dim, 1.],
         )
     });

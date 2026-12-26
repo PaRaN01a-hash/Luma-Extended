@@ -19,6 +19,7 @@ mod motion;
 mod music;
 mod pad_watch;
 mod phone_link;
+mod custom_wallpaper;
 mod platform;
 mod player;
 mod player_backend;
@@ -252,6 +253,7 @@ fn effects(
                     state.notify(state.preferences.language.t("savedError"));
                 }
             }
+            Effect::WallpaperUpload => state.custom_wallpapers.start(),
             Effect::Root(change) => platform.send(Request::Root(change)),
             effect @ (Effect::Refresh | Effect::Reload) => {
                 state.reload_artwork |= effect == Effect::Reload;
@@ -1862,6 +1864,8 @@ fn run() -> Result<(), String> {
         storage::load(&preferences_path)?
     };
     let mut state = State::new(initial_preferences);
+    state.custom_wallpapers.init(&preferences_path);
+    if custom_wallpaper::valid_id(&state.preferences.background) && state.custom_wallpapers.path(&state.preferences.background,false).is_none(){state.preferences.background="dunes".into();state.photo_background_backup="dunes".into();}
     let _ = moonlight_service();
     // Desktop game-card mockup and game Home row, using synthetic preview entries.
     #[cfg(debug_assertions)]
@@ -2853,6 +2857,7 @@ fn run() -> Result<(), String> {
         jellyfin_tick(&mut state, &preferences_path, &platform);
         plex_tick(&mut state, &preferences_path, &platform);
         nuvio::tick(&mut state, &preferences_path, &platform, visible);
+        custom_wallpaper::tick(&mut state, &preferences_path);
         // Poll a native worker rather than doing any media I/O in the render loop.
         while let Some(update) = player_backend::poll() {
             if let Some(session) = state.playback.as_mut() {
@@ -3695,6 +3700,7 @@ fn run() -> Result<(), String> {
         jellyfin_tick(&mut state, &preferences_path, &platform);
         plex_tick(&mut state, &preferences_path, &platform);
         nuvio::tick(&mut state, &preferences_path, &platform, visible);
+        custom_wallpaper::tick(&mut state, &preferences_path);
         moonlight_tick(&mut state, &preferences_path, &platform);
         library_tick(&mut state, &preferences_path);
         if state.music.tick() {

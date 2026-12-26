@@ -8,6 +8,7 @@ An experimental community fork of [Luma](https://github.com/funnymataleao/luma-w
 - Ambilight brightness and screen-sync controls for local HyperHDR.
 - System widget showing available RAM, CPU usage and uptime.
 - Nuvio Continue Watching and Saved Library stacks, opening titles on a separately authorised Android device over local ADB and switching to its HDMI input.
+- Custom photo wallpapers: scan a QR code, preview and upload a photo from your phone. [Instructions](docs/custom-wallpapers.md).
 - Independent app ID: com.lunaextended.launcher.
 
 **Experimental community preview.** Version 2.2.170 launched successfully on the maintainer’s LG OLED BX (webOS 5). The renamed build still needs hardware regression testing, including memory usage and HDMI handover. Leave your original launcher installed and do not enable default-launcher takeover.
@@ -167,7 +168,7 @@ Root can improve HDMI detection and app inventory on supported TVs. System takeo
 
 Use the experimental IPKs on this repository’s [Releases](../../releases) page when available. The upstream Homebrew repository installs the original Luma, not this fork. No Homebrew feed is currently offered.
 
-The locally built package is named com.lunaextended.launcher_2.2.172_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
+The locally built package is named com.lunaextended.launcher_2.2.173_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
 
 ## Build from source
 

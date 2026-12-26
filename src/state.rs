@@ -85,6 +85,8 @@ pub enum Target {
     ClockFormat,
     ClockTimeFormat,
     Background(usize),
+    WallpaperUpload,
+    WallpaperUploadDone,
     WallpaperTab(usize),
     WallpaperMenu(usize),
     VideoFilter(usize),
@@ -241,6 +243,7 @@ pub enum SettingsLevel {
     Section,
     WallpaperType,
     WallpaperPhotos,
+    WallpaperUpload,
     WallpaperVideos,
     WallpaperCategory(usize),
     HeadingFonts,
@@ -340,6 +343,7 @@ pub enum Direction {
 #[derive(Debug, PartialEq)]
 pub enum Effect {
     Save,
+    WallpaperUpload,
     /// Read the app inventory again, keeping decoded icons of unchanged apps.
     Refresh,
     /// Refresh apps: read the inventory and every app icon again.
@@ -470,6 +474,7 @@ pub struct State {
     /// Libraries of the signed-in user: ("view:<id>", name).
     pub jellyfin_views: Vec<(String, String)>,
     pub nuvio: crate::nuvio::Ui,
+    pub custom_wallpapers: crate::custom_wallpaper::Ui,
     pub plex_code: Option<String>,
     pub plex_status: Option<String>,
     pub plex_error: bool,
@@ -683,6 +688,7 @@ impl State {
             jellyfin_phone: false,
             jellyfin_views: vec![],
             nuvio: Default::default(),
+            custom_wallpapers: Default::default(),
             plex_code: None,
             plex_status: None,
             plex_error: false,
@@ -1760,7 +1766,8 @@ impl State {
                 SettingsLevel::WallpaperType => {
                     Target::WallpaperTab(usize::from(self.preferences.background == "video"))
                 }
-                SettingsLevel::WallpaperPhotos => Target::Background(0),
+                SettingsLevel::WallpaperPhotos => Target::WallpaperUpload,
+                SettingsLevel::WallpaperUpload => Target::WallpaperUploadDone,
                 SettingsLevel::StackAdd => Target::StackSource(0),
                 SettingsLevel::MoonlightHosts => Target::MoonlightHost(0),
                 SettingsLevel::MoonlightPin => Target::MoonlightCancelButton,
@@ -1887,7 +1894,9 @@ impl State {
             ) {
                 self.scroll_goal = 0.;
             } else if control.scrollable {
-                let top = if self.page == Page::Settings
+                let top = if self.page == Page::Settings && self.settings_level == SettingsLevel::WallpaperPhotos {
+                    296.
+                } else if self.page == Page::Settings
                     && (self.section == APPEARANCE_SECTION
                         || matches!(
                             self.settings_level,
@@ -1915,7 +1924,9 @@ impl State {
                 if control.rect.y < top {
                     self.scroll_goal = (self.scroll + control.rect.y - top).max(0.);
                 }
-                let bottom = if self.page == Page::Settings
+                let bottom = if self.page == Page::Settings && self.settings_level == SettingsLevel::WallpaperPhotos {
+                    984.
+                } else if self.page == Page::Settings
                     && (self.section == APPEARANCE_SECTION
                         || matches!(
                             self.settings_level,
@@ -3069,7 +3080,7 @@ impl State {
                     return vec![];
                 }
             }
-            if let Target::Background(index) = self.focus {
+            if let Target::Background(index) = self.focus && self.settings_level != SettingsLevel::WallpaperPhotos {
                 match direction {
                     Direction::Right if index + 1 < BACKGROUNDS.len() => {
                         self.focus(Target::Background(index + 1), controls);
@@ -4507,7 +4518,7 @@ impl State {
                     SettingsLevel::WallpaperType,
                     Target::WallpaperTab(usize::from(self.preferences.background == "video")),
                 ),
-                1 => self.settings_push(SettingsLevel::WallpaperPhotos, Target::Background(0)),
+                1 => self.settings_push(SettingsLevel::WallpaperPhotos, Target::WallpaperUpload),
                 2 => self.settings_push(SettingsLevel::WallpaperVideos, Target::VideoGroup(0)),
                 _ => {}
             },
@@ -4659,9 +4670,20 @@ impl State {
                 }
                 return vec![Effect::Save];
             }
+            Target::WallpaperUpload => {
+                self.settings_push(SettingsLevel::WallpaperUpload, Target::WallpaperUploadDone);
+                return vec![Effect::WallpaperUpload];
+            }
+            Target::WallpaperUploadDone => {
+                self.custom_wallpapers.cancel_session();
+                self.settings_pop(SettingsLevel::WallpaperPhotos, Target::WallpaperUpload);
+                return vec![];
+            }
             Target::Background(index) => {
                 let selected = if let Some((value, _)) = BACKGROUNDS.get(index) {
-                    *value
+                    value.to_string()
+                } else if let Some(photo)=self.custom_wallpapers.photos.get(index.saturating_sub(BACKGROUNDS.len())) {
+                    photo.id.clone()
                 } else {
                     return vec![];
                 };
@@ -4675,8 +4697,8 @@ impl State {
                 } else {
                     self.previous_background = None;
                 }
-                self.preferences.background = selected.into();
-                self.photo_background_backup = selected.into();
+                self.preferences.background = selected.clone();
+                self.photo_background_backup = selected;
                 return vec![Effect::Save];
             }
             Target::VideoNext => {
@@ -4943,6 +4965,10 @@ impl State {
                 }
                 SettingsLevel::WallpaperVideos => {
                     self.settings_pop(SettingsLevel::Section, Target::WallpaperMenu(2))
+                }
+                SettingsLevel::WallpaperUpload => {
+                    self.custom_wallpapers.cancel_session();
+                    self.settings_pop(SettingsLevel::WallpaperPhotos, Target::WallpaperUpload);
                 }
                 SettingsLevel::WallpaperPhotos => {
                     self.settings_pop(SettingsLevel::Section, Target::WallpaperMenu(1))

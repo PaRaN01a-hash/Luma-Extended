@@ -463,7 +463,8 @@ impl Preferences {
         }
         if (self.background == "video" && !VIDEO_WALLPAPER_SUPPORTED)
             || (self.background != "video"
-                && !BACKGROUNDS.iter().any(|(id, _)| *id == self.background))
+                && !BACKGROUNDS.iter().any(|(id, _)| *id == self.background)
+                && !crate::custom_wallpaper::valid_id(&self.background))
         {
             self.background = "dunes".into();
         }
