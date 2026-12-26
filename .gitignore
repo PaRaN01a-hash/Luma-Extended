@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 .build/
 .DS_Store
@@ -7,3 +7,12 @@ dist/
 .env.*
 target/
 *.ipk
+
+# Local user data (never commit or package)
+nuvio-adb/
+nuvio-session.json
+nuvio-session.tmp
+nuvio-posters/
+preferences.json
+luma_adbkey*
+*.log

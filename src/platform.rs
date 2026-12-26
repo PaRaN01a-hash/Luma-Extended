@@ -356,39 +356,13 @@ fn inventory_payload(envelope: &Value, field: &str) -> Result<Value, String> {
         .ok_or_else(|| format!("Missing TV inventory field: {field}"))
 }
 
-const WAKE_SCRIPT: &str = "/var/lib/webosbrew/init.d/71-luma-wake";
-const WAKE_OFF: &str = "/var/lib/webosbrew/luma-autostart-disabled";
-
+// The separate preview must not modify the original launcher's wake hooks,
+// spawn a competing gamepad watcher, or change LG Home settings.
 fn root_features(change: Option<RootSet>) -> Result<Option<RootStatus>, String> {
-    let quote = |value: &str| format!("'{}'", value.replace('\'', "'\\''"));
-    // Stop the running watcher and its subscription before switching.
-    let stop = "p=$(cat /tmp/luma-wake.pid 2>/dev/null); if [ -n \"$p\" ]; then pkill -P \"$p\"; kill \"$p\"; fi; rm -f /tmp/luma-wake.pid";
-    let apply = match change {
-        None => String::new(),
-        Some(RootSet::Wake(true)) => format!(
-            "{stop}; printf '%s' {} > {WAKE_SCRIPT} && chmod 755 {WAKE_SCRIPT} && rm -f {WAKE_OFF} && {WAKE_SCRIPT}; ",
-            quote(include_str!("../tv/luma-wake.sh"))
-        ),
-        Some(RootSet::Wake(false)) => format!("touch {WAKE_OFF}; {stop}; "),
-        Some(RootSet::HomeAutoLaunch(on)) => format!(
-            "/usr/bin/luna-send -n 1 -w 4000 luna://com.webos.settingsservice/setSystemSettings '{{\"category\":\"general\",\"settings\":{{\"homeAutoLaunch\":\"{}\"}}}}' >/dev/null; ",
-            if on { "on" } else { "off" }
-        ),
-    };
-    // Gamepad watcher for a double Start+Select during a stream (pad_watch).
-    // Restarted when Luma was updated, so it always runs the current binary.
-    let bin = "/media/developer/apps/usr/palm/applications/com.lunaextended.launcher/luma";
-    let pid = crate::pad_watch::PIDFILE;
-    let pad = format!(
-        "p=$(cat {pid} 2>/dev/null); if [ -n \"$p\" ] && kill -0 \"$p\" 2>/dev/null; then \
-         [ {bin} -nt {pid} ] && kill \"$p\" && p=; else p=; fi; \
-         if [ -z \"$p\" ] && [ -x {bin} ]; then nohup {bin} --pad-watch > /tmp/luma-pad-watch.log 2>&1 < /dev/null & fi; "
-    );
-    let command = format!(
-        "if [ \"$(id -u)\" != 0 ]; then echo noroot; exit 0; fi; {apply}{pad}echo root; \
-         if [ -f {WAKE_SCRIPT} ] && [ ! -e {WAKE_OFF} ]; then echo wake; fi; \
-         /usr/bin/luna-send -n 1 -w 4000 luna://com.webos.settingsservice/getSystemSettings '{{\"category\":\"general\",\"keys\":[\"homeAutoLaunch\"]}}'"
-    );
+    if change.is_some() {
+        return Err("System takeover and autostart are disabled in Luna Extended preview".into());
+    }
+    let command = "if [ \"$(id -u)\" != 0 ]; then echo noroot; exit 0; fi; echo root; /usr/bin/luna-send -n 1 -w 4000 luna://com.webos.settingsservice/getSystemSettings '{\"category\":\"general\",\"keys\":[\"homeAutoLaunch\"]}'";
     // Without Homebrew Channel the exec service does not exist: no root.
     let Ok(envelope) = call(
         "luna://org.webosbrew.hbchannel.service/exec",

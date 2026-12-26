@@ -1,0 +1,21 @@
+# Nuvio Android TV handover (experimental)
+
+Luna Extended does not play Nuvio content itself. It displays up to 20 titles per row from an unlocked Nuvio profile and opens the selected title on a separate Android TV device. The TV switches HDMI only after a successful ADB launch. Use devices and content you are authorised to access.
+
+1. Connect the LG TV and Android box to the same trusted local network. Enable Android developer options and legacy TCP ADB debugging. Do not forward the ADB port through your router. TLS wireless debugging pairing is not supported.
+2. On a computer with Android platform-tools, create a dedicated key using adb keygen luma_adbkey. Keep both generated key files private.
+3. Launch Luna Extended once. Find its preferences.json directory (typically /media/developer/com.lunaextended.launcher/). Create a nuvio-adb directory inside it and securely transfer the two key files there.
+4. In nuvio-adb, create plain text files: host (the Android box's private IPv4 address, e.g. 192.168.1.50), hdmi (actual input number 1–4), and optionally port (default 5555).
+5. Match the owner/group of preferences.json. From that directory, as root on the TV:
+
+       chown -R "$(stat -c '%u:%g' preferences.json)" nuvio-adb
+       chmod 700 nuvio-adb
+       chmod 600 nuvio-adb/*
+
+6. In Stacks settings, link Nuvio, approve the code on your phone, and select an unlocked profile. The first launch may require accepting a debugging prompt on the Android box.
+
+If launch fails, check the address, port, ADB approval, key ownership and HDMI file. Do not disable profile locks or Android authentication. Disable network debugging and revoke the dedicated key if no longer used.
+
+## Privacy and limits
+
+Account tokens are stored locally in nuvio-session.json with restricted permissions. Sign out to remove them; revoke account access separately if needed. Public IMDb IDs are sent to Cinemeta and Metahub for artwork and metadata, not Nuvio account tokens. Poster files can remain in the local nuvio-posters cache after sign-out. Never share preferences, keys or session files. The account endpoints may change; this is an independent experimental integration, not an official Nuvio client. Profile locks are not bypassed. Review the applicable terms and [API documentation](https://nuvio.tv/docs/server-api) before distribution.

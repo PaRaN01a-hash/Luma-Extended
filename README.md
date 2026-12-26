@@ -1,10 +1,18 @@
 # Luna Extended
 
-Experimental community modification of Luma for LG webOS, with HDMI preview, widgets and Nuvio integration. Original Luma contributors retain copyright under the included MIT license.
+An experimental community fork of [Luma](https://github.com/funnymataleao/luma-webos-launcher) for LG webOS. Original Luma contributors retain copyright under the included MIT license. Not affiliated with LG, Luma, Nuvio, HyperHDR or WLED.
 
-ADB integration requires your own authorised Android device, local ADB key pair and a host file containing its address in the launcher nuvio-adb data directory. Never share private keys or session files.
+## What's different
 
-Source preview only: public package and build instructions are pending validation.
+- Live HDMI preview and expanded six-column widget layout.
+- Ambilight brightness and screen-sync controls for local HyperHDR.
+- System widget showing available RAM, CPU usage and uptime.
+- Nuvio Continue Watching and Saved Library stacks, opening titles on a separately authorised Android device over local ADB and switching to its HDMI input.
+- Independent app ID: com.lunaextended.launcher.
+
+**Experimental source preview.** The personal build was tested on an LG OLED BX (webOS 5); this separately packaged fork still needs on-TV validation, including memory usage and HDMI handover. Do not replace a working default launcher with this build yet. No public IPK is promised.
+
+[Nuvio setup and privacy notes](docs/nuvio-setup.md) · [Build notes](development.md) · [Original project](https://github.com/funnymataleao/luma-webos-launcher)
 
 ## Upstream documentation
 
@@ -42,7 +50,7 @@ Free and open source (MIT). Fork it, change it, ship it.
 
 - Sign in with a code or a QR code on your phone: no typing with the remote.
 - Movie and series pages with backdrop, cast, seasons, episodes and "More like this".
-- A built-in HTML5 player (`com.denisefremov.luma.player`) with audio and subtitle track selection, quality and seek previews. Playback progress syncs back to your server.
+- A built-in HTML5 player (`com.lunaextended.launcher.player`) with audio and subtitle track selection, quality and seek previews. Playback progress syncs back to your server.
 - Music: albums, songs and a now-playing screen.
 - Plex support is new and less tested than Jellyfin.
 
@@ -151,37 +159,13 @@ Made by [Denis Efremov](https://denisefremov.com), an interface designer with 16
 
 ## Root features
 
-Luma runs as a normal app without root. On a rooted TV (Homebrew Channel, elevated), **Settings › System › Root features** appears with extras:
+Root can improve HDMI detection and app inventory on supported TVs. System takeover, wake/autostart changes and automatic gamepad watchers are disabled in this preview to avoid interfering with an existing Luma installation or LG Home.
 
-| Feature                                                    | Without root | With root       |
-| ---------------------------------------------------------- | ------------ | --------------- |
-| Open Luma when the TV turns on                             | —            | ✓               |
-| Turn LG Home "Auto Launch" off from Luma                   | —            | ✓               |
-| Leave a Moonlight stream with Start + Select pressed twice | —            | ✓               |
-| Full app and HDMI input list, app icons                    | basic        | ✓ more reliable |
-| Detect whether an HDMI input has a signal                  | —            | ✓               |
+## Install (experimental builds only)
 
-Without root the Root features section is hidden, and Luma never tries to change system files.
+There is no verified public Luna Extended Homebrew repository or release yet. The upstream Homebrew repository installs the original Luma, not this fork.
 
-## Install
-
-### Homebrew Channel
-
-Add this repository in Homebrew Channel › Settings › Repositories:
-
-```text
-https://github.com/funnymataleao/luma-webos-launcher/releases/latest/download/repo.json
-```
-
-Then install **Luma** and **Luma Player** from the list. The companion player is required for Jellyfin and Plex video playback.
-
-### Manual (IPK)
-
-Download `com.lunaextended.launcher_2.2.169_arm.ipk` from [Releases](../../releases/latest) and install it with
-[webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or `ares-install`.
-To play Jellyfin and Plex videos, also install `com.denisefremov.luma.player_0.0.11_all.ipk` from the same release.
-
-To use Moonlight, install Moonlight for webOS and pair it with your PC first, then open Luma.
+The locally built package is named com.lunaextended.launcher_2.2.170_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
 
 ## Build from source
 

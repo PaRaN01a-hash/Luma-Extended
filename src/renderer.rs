@@ -90,7 +90,9 @@ impl PosterLoader {
                         let started = std::time::Instant::now();
                         let decoded = open_image(&path).ok().map(|i| {
                             // Nothing on screen is wider than 1920 logical pixels.
-                            if i.width() > 1920 {
+                            if std::path::Path::new(&path).parent().and_then(|p|p.file_name()).is_some_and(|p|p=="nuvio-posters") && (i.width()>360 || i.height()>540) {
+                                i.thumbnail(360,540).into_rgba8()
+                            } else if i.width() > 1920 {
                                 i.thumbnail(1920, 1920).into_rgba8()
                             } else {
                                 i.into_rgba8()

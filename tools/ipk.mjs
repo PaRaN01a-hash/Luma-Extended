@@ -98,6 +98,7 @@ export function normalizeAndVerifyPackage(bytes, manifest) {
     'assets/font-catalog.json',
     'assets/font-catalog-metrics.json',
     'assets/version.txt',
+    'assets/nuvio-adb.cjs',
     ...[350, 400, 450, 500, 550, 600, 650, 800].flatMap((weight) => [
       `assets/font-${weight}.ttf`,
       `assets/font-display-${weight}.ttf`,
