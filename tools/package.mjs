@@ -11,12 +11,12 @@ const manifest = JSON.parse(await fs.readFile(path.join(root, 'appinfo.json'), '
 const project = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
 if (
   project.version !== manifest.version ||
-  manifest.id !== 'com.denisefremov.luma' ||
+  manifest.id !== 'com.lunaextended.launcher' ||
   manifest.type !== 'native' ||
   manifest.main !== 'luma'
 ) {
   throw new Error(
-    'Native package metadata must use com.denisefremov.luma, main luma, and synchronized versions.',
+    'Native package metadata must use com.lunaextended.launcher, main luma, and synchronized versions.',
   );
 }
 const binary = path.join(root, 'target/armv7-unknown-linux-gnueabi/release/luma');
@@ -84,6 +84,7 @@ await fs.cp(path.join(out, 'assets'), path.join(stage, 'assets'), {
       source.endsWith('.png') && ['logos', 'ui-icons'].includes(path.basename(path.dirname(source)))
     ),
 });
+await fs.copyFile(path.join(root, 'tools/nuvio-adb.cjs'), path.join(stage, 'assets/nuvio-adb.cjs'));
 await fs.copyFile(path.join(out, 'assets/app-icon.png'), path.join(stage, 'app-icon.png'));
 await fs.copyFile(
   path.join(out, 'assets/app-icon-large.png'),
