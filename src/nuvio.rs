@@ -108,7 +108,6 @@ fn media_id(v:&Value)->Option<(i64,String,String)> {
     if format!("{n:07}")!=digits{return None}
     Some((n*2+i64::from(ty=="series"),id.into(),ty.into()))
 }
-fn uri(id:i64)->String{format!("nuvio://{}/tt{:07}",if id%2==0{"movie"}else{"series"},id/2)}
 fn cards(a:&ureq::Agent,cache:&Path,rows:&[Value],library:&[Value],progress:bool,g:u64)->Vec<StackItem>{
     let mut out=Vec::new();
     for v in rows {
@@ -172,15 +171,43 @@ pub fn sign_out(s:&mut State,p:&Path){
     s.nuvio.linked=!ok;
 }
 pub fn refresh(s:&mut State){s.nuvio.last=None;}
-fn hdmi_port(text:&str)->Option<u8>{text.trim().parse::<u8>().ok().filter(|n|(1..=4).contains(n))}
-pub fn launch(s:&mut State,p:&Path,id:i64){
+pub fn custom_apps(s:&State)->Vec<&crate::model::App>{
+    let mut apps:Vec<_>=s.inventory.apps.iter().filter(|a|crate::model::valid_app_id(&a.id)&&a.id!=crate::platform::APP_ID&&a.id!=crate::platform::HOME_ID&&!a.id.starts_with("com.webos.app.hdmi")&&!crate::scroll_preview::is_placeholder(&a.id)).collect();
+    apps.sort_by_cached_key(|a|a.title.to_lowercase());apps
+}
+pub fn launch(s:&mut State,p:&Path,id:i64,platform:&crate::platform::Platform){
+    use crate::nuvio_destination::{Mode,NATIVE_ID,parse_address,title_uri};
+    use crate::platform::Request;
     if s.nuvio.launching||s.launching{return}
+    let Some(uri)=title_uri(id) else{s.notify("Invalid Nuvio title");return};
+    let config=s.preferences.nuvio_destination.clone();
     let p=p.with_file_name("nuvio-adb");
-    let Some(port)=fs::read_to_string(p.join("hdmi")).ok().and_then(|s|hdmi_port(&s)) else {s.notify("Configure Nuvio Android HDMI in nuvio-adb/hdmi");return};
+    match config.mode {
+        Mode::Native | Mode::App => {
+            let app=if config.mode==Mode::Native {NATIVE_ID} else {&config.app};
+            if !custom_apps(s).iter().any(|a|a.id==app){s.notify("Playback app not installed — select an app in Nuvio settings");return}
+            s.launching=true;
+            if config.mode==Mode::Native || config.app_deep_link {platform.send(Request::NuvioTitle(app.to_owned(),uri));}
+            else {platform.send(Request::Launch(app.to_owned()));}
+            return
+        }
+        Mode::Hdmi | Mode::Android => {}
+    }
+    let legacy=fs::read_to_string(p.join("hdmi")).ok();
+    let Some(port)=config.port(legacy.as_deref()) else{s.notify("Select an HDMI input in Nuvio playback settings");return};
+    if config.mode==Mode::Hdmi {
+        s.launching=true;platform.send(Request::Launch(format!("com.webos.app.hdmi{port}")));return
+    }
+    let address=if config.address.is_empty(){None}else if let Some(address)=parse_address(&config.address){Some(address)}else{s.notify("Invalid Android LAN address");return};
     s.nuvio.launching=true;s.launching=true;
     let g=s.nuvio.generation;
     thread::spawn(move||{
-        let ok=std::env::current_exe().ok().and_then(|exe|Some(exe.parent()?.join("assets/nuvio-adb.cjs"))).and_then(|script|std::process::Command::new("/usr/bin/node").arg(script).arg(p).arg(uri(id)).output().ok()).is_some_and(|o|o.status.success());
+        let ok=std::env::current_exe().ok().and_then(|exe|Some(exe.parent()?.join("assets/nuvio-adb.cjs"))).and_then(|script|{
+            let mut cmd=std::process::Command::new("/usr/bin/node");
+            cmd.arg(script).arg(p).arg(uri);
+            if let Some((host,port))=address{cmd.arg(host.to_string()).arg(port.to_string());}
+            cmd.output().ok()
+        }).is_some_and(|o|o.status.success());
         emit(g,Update::Launch(ok.then_some(port)));
     });
 }
@@ -204,4 +231,4 @@ pub fn tick(s:&mut State,p:&Path,platform:&crate::platform::Platform,visible:boo
         }
     }
 }
-#[cfg(test)] mod tests {use super::*;#[test]fn hdmi_config(){assert_eq!(hdmi_port("3\n"),Some(3));for v in ["","0","5","-1","1;bad"] {assert_eq!(hdmi_port(v),None)}}#[test]fn deep_links(){let v=json!({"content_id":"tt0133093","content_type":"movie"});let (id,_,_)=media_id(&v).unwrap();assert_eq!(uri(id),"nuvio://movie/tt0133093");assert!(media_id(&json!({"content_id":"tt1;bad","content_type":"movie"})).is_none());}}
+#[cfg(test)] mod tests {use super::*;#[test]fn hdmi_config(){assert_eq!(crate::nuvio_destination::parse_hdmi("3\n"),Some(3));for v in ["","0","5","-1","1;bad"] {assert_eq!(crate::nuvio_destination::parse_hdmi(v),None)}}#[test]fn deep_links(){let v=json!({"content_id":"tt0133093","content_type":"movie"});let (id,_,_)=media_id(&v).unwrap();assert_eq!(crate::nuvio_destination::title_uri(id).as_deref(),Some("nuvio://movie/tt0133093"));assert!(media_id(&json!({"content_id":"tt1;bad","content_type":"movie"})).is_none());}}

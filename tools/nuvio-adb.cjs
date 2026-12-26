@@ -1,11 +1,12 @@
 "use strict";
 var net=require("net"),fs=require("fs"),crypto=require("crypto"),path=require("path");
-function endpoint(dir) {
-  var host=fs.readFileSync(path.join(dir,"host"),"utf8").trim();
+function endpoint(dir, overrideHost, overridePort) {
+  var host=overrideHost === undefined ? fs.readFileSync(path.join(dir,"host"),"utf8").trim() : overrideHost;
   var a=host.split(".").map(Number);
   if(net.isIP(host)!==4 || !(a[0]===10 || (a[0]===172 && a[1]>=16 && a[1]<=31) || (a[0]===192 && a[1]===168))) throw new Error("Configure a private LAN IPv4 ADB host");
   var value="5555";
-  try {value=fs.readFileSync(path.join(dir,"port"),"utf8").trim()} catch(e) {if(e.code!=="ENOENT") throw e}
+  if(overrideHost !== undefined) value=overridePort === undefined ? "5555" : overridePort;
+  else try {value=fs.readFileSync(path.join(dir,"port"),"utf8").trim()} catch(e) {if(e.code!=="ENOENT") throw e}
   if(!/^[0-9]{1,5}$/.test(value) || Number(value)<1 || Number(value)>65535) throw new Error("Invalid ADB port");
   return {host:host,port:Number(value)};
 }
@@ -14,7 +15,7 @@ if(require.main===module) {
 var dir=process.argv[2],uri=process.argv[3];
 if(!/^nuvio:\/\/(movie|series)\/tt[0-9]{7,12}$/.test(uri||""))process.exit(2);
 var key=fs.readFileSync(path.join(dir,"luma_adbkey")),pub=fs.readFileSync(path.join(dir,"luma_adbkey.pub"),"utf8").trim();
-var address=endpoint(dir); var s=net.connect(address.port,address.host),pending=Buffer.alloc(0),auth=0,output="",done=false;
+var address=endpoint(dir,process.argv[4],process.argv[5]); var s=net.connect(address.port,address.host),pending=Buffer.alloc(0),auth=0,output="",done=false;
 var timer=setTimeout(function(){finish(false)},18000);
 function finish(ok){if(done)return;done=true;clearTimeout(timer);s.destroy();process.exit(ok?0:1)}
 function packet(cmd,a,b,data){data=Buffer.from(data||"");var h=Buffer.alloc(24);h.write(cmd,0,4,"ascii");h.writeUInt32LE(a,4);h.writeUInt32LE(b,8);h.writeUInt32LE(data.length,12);var sum=0;for(var i=0;i<data.length;i++)sum+=data[i];h.writeUInt32LE(sum>>>0,16);h.writeUInt32LE((h.readUInt32LE(0)^-1)>>>0,20);s.write(Buffer.concat([h,data]))}

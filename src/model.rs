@@ -296,6 +296,7 @@ pub struct Preferences {
     pub jellyfin: crate::jellyfin::JellyfinLink,
     /// Plex sign-in (plex.tv PIN). Tokens are never logged.
     pub nuvio_profile: Option<u32>,
+    pub nuvio_destination: crate::nuvio_destination::Destination,
     pub plex: crate::plex::PlexLink,
     /// Played, first seen and favourite games (kept across re-pairing).
     pub games: crate::moonlight::GameLibrary,
@@ -349,6 +350,7 @@ impl Default for Preferences {
             moonlight: Default::default(),
             jellyfin: Default::default(),
             nuvio_profile: None,
+            nuvio_destination: Default::default(),
             plex: Default::default(),
             games: Default::default(),
             playback_progress: BTreeMap::new(),
@@ -449,6 +451,7 @@ impl Preferences {
             .phrase_subtitle_pct
             .clamp(PHRASE_PCT_MIN, PHRASE_PCT_MAX);
         // Discard unsupported saved row sources while preserving linked media services.
+        self.nuvio_destination.normalize();
         self.stacks
             .retain(|stack| matches!(stack.source.as_str(), "moonlight" | "jellyfin" | "plex" | "nuvio"));
         let catalog = crate::video_catalog::all();

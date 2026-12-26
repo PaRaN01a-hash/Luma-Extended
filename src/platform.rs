@@ -34,6 +34,7 @@ pub fn redirect_to_home() -> Result<bool, String> {
 pub enum Request {
     Refresh,
     Launch(String),
+    NuvioTitle(String, String),
     MoonlightLaunch(crate::moonlight::MoonlightLink, i64),
     /// Close another app (best effort; webOS may refuse without root).
     CloseApp(String),
@@ -141,6 +142,11 @@ impl Platform {
                         }
                         continue;
                     }
+                    Request::NuvioTitle(id, uri) => Response::Launched(if webos {
+                        if !valid_app_id(&id) || id == APP_ID || id == HOME_ID {Err("Invalid playback application".into())} else {
+                            call("luna://com.webos.applicationManager/launch", json!({"id":id,"params":{"contentTarget":uri}})).map(|_| ())
+                        }
+                    } else {Ok(())}),
                     Request::Launch(id) => Response::Launched(if webos {
                         if crate::scroll_preview::is_placeholder(&id) {
                             Err("Scroll preview cards cannot be launched".into())

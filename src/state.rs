@@ -131,6 +131,14 @@ pub enum Target {
     NuvioCancel,
     NuvioProfile(usize),
     NuvioSignOut,
+    NuvioMode(usize),
+    NuvioHdmiOpen,
+    NuvioHdmi(usize),
+    NuvioAddress,
+    NuvioAddressReset,
+    NuvioAppOpen,
+    NuvioAppPick(String),
+    NuvioAppLink,
     PlexNewCode,
     PlexCancel,
     GameClose,
@@ -257,6 +265,9 @@ pub enum SettingsLevel {
     /// Jellyfin server choice and Quick Connect code.
     JellyfinLink,
     NuvioLink,
+    NuvioPlayback(usize),
+    NuvioAppPicker(usize),
+    NuvioHdmiPicker(usize),
     /// plex.tv PIN sign-in.
     PlexLink,
     /// One stack's options.
@@ -328,6 +339,7 @@ pub enum TextField {
     InputName,
     HomeAddress,
     MoonlightAddress,
+    NuvioAddress,
     /// Library page search.
     Library,
 }
@@ -490,6 +502,7 @@ pub struct State {
     pub moonlight_pin: Option<String>,
     pub moonlight_status: Option<String>,
     pub moonlight_ip_draft: String,
+    pub nuvio_address_draft: String,
     pub moonlight_online: bool,
     pub moonlight_games: Vec<crate::moonlight::Game>,
     /// The whole Apollo list; Games stacks pick from it (`moonlight_refilter`).
@@ -701,6 +714,7 @@ impl State {
             moonlight_pin: None,
             moonlight_status: None,
             moonlight_ip_draft: String::new(),
+            nuvio_address_draft: String::new(),
             moonlight_online: false,
             moonlight_games: Vec::new(),
             moonlight_items: Vec::new(),
@@ -1773,6 +1787,9 @@ impl State {
                 SettingsLevel::MoonlightPin => Target::MoonlightCancelButton,
                 SettingsLevel::JellyfinLink => Target::JellyfinServer(0),
                 SettingsLevel::NuvioLink => Target::NuvioCancel,
+                SettingsLevel::NuvioPlayback(_) => Target::NuvioMode(0),
+                SettingsLevel::NuvioHdmiPicker(_) => Target::NuvioHdmi(0),
+                SettingsLevel::NuvioAppPicker(_) => crate::nuvio::custom_apps(self).first().map_or(Target::SettingsBack,|a|Target::NuvioAppPick(a.id.clone())),
                 SettingsLevel::PlexLink => Target::PlexCancel,
                 SettingsLevel::StackConfig(_) => Target::StackOpt(0),
                 SettingsLevel::StackCollection(i) => Target::StackPick(
@@ -3274,6 +3291,11 @@ impl State {
 
     pub fn text(&mut self, text: &str) {
         if self.text_input_active() {
+            if self.keyboard_field == TextField::NuvioAddress {
+                let room=21usize.saturating_sub(self.nuvio_address_draft.len());
+                self.nuvio_address_draft.extend(text.chars().filter(|c|c.is_ascii_digit()||*c=='.'||*c==':').take(room));
+                self.dirty=true;return;
+            }
             if self.keyboard_field == TextField::HomeAddress {
                 self.ha_address_draft
                     .extend(text.chars().filter(|c| !c.is_control()).take(200));
@@ -3345,6 +3367,8 @@ impl State {
         if self.text_input_active() {
             if self.keyboard_field == TextField::HomeAddress {
                 self.ha_address_draft.pop();
+            } else if self.keyboard_field == TextField::NuvioAddress {
+                self.nuvio_address_draft.pop();
             } else if self.keyboard_field == TextField::MoonlightAddress {
                 self.moonlight_ip_draft.pop();
             } else if self.keyboard_field == TextField::Library {
@@ -3387,6 +3411,12 @@ impl State {
     }
 
     fn commit_text_input(&mut self) -> Vec<Effect> {
+        if self.keyboard_field == TextField::NuvioAddress {
+            let text=std::mem::take(&mut self.nuvio_address_draft);
+            if text.is_empty(){return vec![]}
+            if let Some((host,port))=crate::nuvio_destination::parse_address(&text){self.preferences.nuvio_destination.address=format!("{host}:{port}");return vec![Effect::Save]}
+            self.notify("Enter a private IPv4 address, optionally :port");return vec![];
+        }
         if self.keyboard_field == TextField::Library {
             self.library_commit_search();
             return vec![];
@@ -3459,6 +3489,8 @@ impl State {
             self.greeting_name_draft = query;
         } else if self.keyboard_field == TextField::InputName {
             self.input_name = query;
+        } else if self.keyboard_field == TextField::NuvioAddress {
+            self.nuvio_address_draft = query;
         } else if self.keyboard_field == TextField::MoonlightAddress {
             self.moonlight_ip_draft = query;
         } else if self.keyboard_field == TextField::Library {
@@ -3477,6 +3509,7 @@ impl State {
         match self.keyboard_field {
             TextField::HomeAddress => &self.ha_address_draft,
             TextField::MoonlightAddress => &self.moonlight_ip_draft,
+            TextField::NuvioAddress => &self.nuvio_address_draft,
             TextField::Location => &self.weather.query,
             TextField::Name => &self.greeting_name_draft,
             TextField::InputName => &self.input_name,
@@ -3486,6 +3519,7 @@ impl State {
     }
     pub fn open_keyboard(&mut self, field: TextField) {
         self.keyboard_field = field;
+        if field==TextField::NuvioAddress{self.nuvio_address_draft.clear();}
         if field == TextField::Name {
             // SDL-webOS cannot pre-fill the system keyboard's text model.
             self.greeting_name_draft.clear();
@@ -3509,6 +3543,7 @@ impl State {
             self.focus = match field {
                 TextField::HomeAddress => Target::SmartAddress,
                 TextField::MoonlightAddress => Target::MoonlightHost(self.moonlight_hosts.len()),
+            TextField::NuvioAddress => Target::NuvioAddress,
                 TextField::Location => Target::WeatherQuery,
                 TextField::Name => Target::GreetingName,
                 TextField::InputName => Target::InputRename,
@@ -3540,6 +3575,7 @@ impl State {
         match self.keyboard_field {
             TextField::HomeAddress => Target::SmartAddress,
             TextField::MoonlightAddress => Target::MoonlightHost(self.moonlight_hosts.len()),
+            TextField::NuvioAddress => Target::NuvioAddress,
             TextField::Location => Target::WeatherSearch,
             TextField::Name => Target::GreetingName,
             TextField::InputName => Target::InputRename,
@@ -3785,6 +3821,35 @@ impl State {
             Target::NuvioNewCode => return vec![Effect::NuvioLink],
             Target::NuvioProfile(i) => return vec![Effect::NuvioSelect(i)],
             Target::NuvioSignOut => return vec![Effect::NuvioSignOut],
+            Target::NuvioMode(k) => {
+                if let Some(mode)=crate::nuvio_destination::Mode::ALL.get(k){self.preferences.nuvio_destination.mode=*mode;}
+                return vec![Effect::Save];
+            }
+            Target::NuvioHdmiOpen => {
+                if let SettingsLevel::NuvioPlayback(i)=self.settings_level {self.settings_push(SettingsLevel::NuvioHdmiPicker(i),Target::NuvioHdmi(self.preferences.nuvio_destination.hdmi.unwrap_or(0) as usize));}
+                return vec![];
+            }
+            Target::NuvioHdmi(port) => {
+                if port<=4 {self.preferences.nuvio_destination.hdmi=(port!=0).then_some(port as u8);}
+                if let SettingsLevel::NuvioHdmiPicker(i)=self.settings_level {self.settings_pop(SettingsLevel::NuvioPlayback(i),Target::NuvioHdmiOpen);}
+                return vec![Effect::Save];
+            }
+            Target::NuvioAddress => self.open_keyboard(TextField::NuvioAddress),
+            Target::NuvioAddressReset => {self.preferences.nuvio_destination.address.clear();return vec![Effect::Save];}
+            Target::NuvioAppOpen => {
+                if let SettingsLevel::NuvioPlayback(i)=self.settings_level {
+                    if let Some(app)=crate::nuvio::custom_apps(self).first(){self.settings_push(SettingsLevel::NuvioAppPicker(i),Target::NuvioAppPick(app.id.clone()));}else{self.notify("No installed applications found");}
+                }
+                return vec![];
+            }
+            Target::NuvioAppPick(id) => {
+                if let SettingsLevel::NuvioAppPicker(i)=self.settings_level {
+                    if crate::nuvio::custom_apps(self).iter().any(|a|a.id==id){self.preferences.nuvio_destination.app=id;self.settings_pop(SettingsLevel::NuvioPlayback(i),Target::NuvioAppOpen);return vec![Effect::Save]}
+                }
+                return vec![];
+            }
+            Target::NuvioAppLink => {self.preferences.nuvio_destination.app_deep_link=!self.preferences.nuvio_destination.app_deep_link;return vec![Effect::Save];}
+
             Target::PlexNewCode => {
                 self.plex_code = None;
                 self.plex_error = false;
@@ -3965,6 +4030,7 @@ impl State {
                             self.moonlight_games.clear();
                             self.moonlight_status = Some("Luma Extended unpaired".into());
                         }
+                        7 if self.preferences.stacks[i].source=="nuvio" => {self.settings_push(SettingsLevel::NuvioPlayback(i),Target::NuvioMode(0));return vec![];}
                         6 => {
                             self.preferences.stacks.remove(i);
                             if i < self.stack_items.len() {
@@ -4847,6 +4913,7 @@ impl State {
                 "Clear" => match self.keyboard_field {
                     TextField::HomeAddress => self.ha_address_draft.clear(),
                     TextField::MoonlightAddress => self.moonlight_ip_draft.clear(),
+                    TextField::NuvioAddress => self.nuvio_address_draft.clear(),
                     TextField::Location => self.weather.edit(String::new()),
                     TextField::Name => self.greeting_name_draft.clear(),
                     TextField::InputName => self.input_name.clear(),
@@ -4986,6 +5053,9 @@ impl State {
                 SettingsLevel::MoonlightHosts => {
                     self.settings_pop(SettingsLevel::StackAdd, Target::StackSource(0))
                 }
+                SettingsLevel::NuvioPlayback(i) => self.settings_pop(SettingsLevel::StackConfig(i),Target::StackOpt(7)),
+                SettingsLevel::NuvioHdmiPicker(i) => self.settings_pop(SettingsLevel::NuvioPlayback(i),Target::NuvioHdmiOpen),
+                SettingsLevel::NuvioAppPicker(i) => self.settings_pop(SettingsLevel::NuvioPlayback(i),Target::NuvioAppOpen),
                 SettingsLevel::NuvioLink => { self.settings_pop(SettingsLevel::StackAdd, Target::StackSource(3)); return vec![Effect::NuvioCancel]; }
                 SettingsLevel::PlexLink => {
                     self.settings_pop(SettingsLevel::StackAdd, Target::StackSource(2));

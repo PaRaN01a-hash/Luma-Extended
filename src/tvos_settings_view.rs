@@ -2174,6 +2174,65 @@ fn plex_link(out: &mut Scene, state: &State, assets: &Assets) {
     );
 }
 
+fn nuvio_playback(out:&mut Scene,state:&State,assets:&Assets) {
+    use crate::nuvio_destination::{Mode,NATIVE_ID};
+    panels(out,MAX_HEIGHT);
+    let d=&state.preferences.nuvio_destination;
+    let description=match d.mode {
+        Mode::Android=>"Open title on Android, then switch HDMI",
+        Mode::Native=>"Open title in compatible Nuvio on this TV",
+        Mode::Hdmi=>"Switch input only; no title handover",
+        Mode::App=>"Launch a selected installed application",
+    };
+    art_preview(out,state,assets,Art::Stacks,"Nuvio playback",description,MAX_HEIGHT);
+    let row=|out:&mut Scene,target:Target,i:usize,name:&str,value:Option<&str>,checked:bool,chevron:bool| {
+        cell(out,state,assets,target,list_cell(i),CellContent{name,value,desc:None,chevron,checked,partial:false});
+    };
+    for (i,mode) in Mode::ALL.iter().enumerate(){
+        row(out,Target::NuvioMode(i),i,mode.label(),None,d.mode==*mode,false);
+    }
+    match d.mode {
+        Mode::Android|Mode::Hdmi=>{
+            let hdmi=d.hdmi.map_or("Existing HDMI file".to_owned(),|p|format!("HDMI {p}"));
+            row(out,Target::NuvioHdmiOpen,4,"HDMI input",Some(&hdmi),false,true);
+            if d.mode==Mode::Android {
+                row(out,Target::NuvioAddress,5,"Android address",Some(if d.address.is_empty(){"Existing host file"}else{&d.address}),false,true);
+                row(out,Target::NuvioAddressReset,6,"Use existing host file",None,d.address.is_empty(),false);
+            }
+        }
+        Mode::Native=>{
+            let installed=crate::nuvio::custom_apps(state).iter().any(|a|a.id==NATIVE_ID);
+            out.text(if installed{"Nuvio is installed. Recent builds support title deep links."}else{"Install Nuvio for webOS, or select a custom app."},Rect::new(RIGHT+S32,TOP+S32+4.*92.+12.,WIDTH-2.*S32,75.),text(25.,500,0.),WHITE,false);
+        }
+        Mode::App=>{
+            let app=crate::nuvio::custom_apps(state).into_iter().find(|a|a.id==d.app);
+            row(out,Target::NuvioAppOpen,4,"Installed app",Some(app.map_or("Choose application",|a|a.title.as_str())),false,true);
+            row(out,Target::NuvioAppLink,5,"Send Nuvio title link",Some(if d.app_deep_link{"On"}else{"Off"}),false,false);
+            out.text("Enable title linking only for apps that support Nuvio links.",Rect::new(RIGHT+S32,TOP+S32+6.*92.+12.,WIDTH-2.*S32,65.),text(25.,500,0.),WHITE,false);
+        }
+    }
+}
+fn nuvio_hdmi_picker(out:&mut Scene,state:&State,assets:&Assets) {
+    panels(out,MAX_HEIGHT);
+    art_preview(out,state,assets,Art::Stacks,"Playback input","Choose the input for both Nuvio stacks",MAX_HEIGHT);
+    for i in 0..=4 {
+        let name=if i==0{"Use existing HDMI file".to_owned()}else{
+            let id=format!("com.webos.app.hdmi{i}");
+            let title=state.inventory.inputs.iter().find(|a|a.id==id).map(|input|crate::widgets_state::input_name(state,input));
+            title.map_or(format!("HDMI {i}"),|t|format!("HDMI {i} · {t}"))
+        };
+        cell(out,state,assets,Target::NuvioHdmi(i),list_cell(i),CellContent{name:&name,value:None,desc:None,chevron:false,checked:state.preferences.nuvio_destination.hdmi.unwrap_or(0) as usize==i,partial:false});
+    }
+}
+fn nuvio_app_picker(out:&mut Scene,state:&State,assets:&Assets) {
+    panels(out,MAX_HEIGHT);
+    art_preview(out,state,assets,Art::Stacks,"Playback application","Choose an installed webOS app",MAX_HEIGHT);
+    clip_list(out);
+    for (i,app) in crate::nuvio::custom_apps(state).iter().enumerate() {
+        cell(out,state,assets,Target::NuvioAppPick(app.id.clone()),scrolled_cell(state,i),CellContent{name:&app.title,value:None,desc:None,chevron:false,checked:state.preferences.nuvio_destination.app==app.id,partial:false});
+    }
+    out.draw.push(Draw::Clip(None));
+}
 fn stack_config(out: &mut Scene, state: &State, assets: &Assets, i: usize) {
     let Some(stack) = state.preferences.stacks.get(i) else {
         return;
@@ -2249,6 +2308,9 @@ fn stack_config(out: &mut Scene, state: &State, assets: &Assets, i: usize) {
                     partial: false,
                 },
             );
+        }
+        if stack.source=="nuvio" {
+            cell(out,state,assets,Target::StackOpt(7),list_cell(7),CellContent{name:"Playback destination",value:Some(state.preferences.nuvio_destination.mode.label()),desc:None,chevron:true,checked:false,partial:false});
         }
         return;
     }
@@ -2476,6 +2538,9 @@ pub(super) fn render(out: &mut Scene, state: &State, assets: &Assets) {
         SettingsLevel::MoonlightPin => moonlight_pin(out, state, assets),
         SettingsLevel::JellyfinLink => jellyfin_link(out, state, assets),
         SettingsLevel::NuvioLink => nuvio_link(out, state, assets),
+        SettingsLevel::NuvioPlayback(_) => nuvio_playback(out,state,assets),
+        SettingsLevel::NuvioHdmiPicker(_) => nuvio_hdmi_picker(out,state,assets),
+        SettingsLevel::NuvioAppPicker(_) => nuvio_app_picker(out,state,assets),
         SettingsLevel::PlexLink => plex_link(out, state, assets),
         SettingsLevel::StackConfig(i) => stack_config(out, state, assets, i),
         SettingsLevel::StackCollection(i) => stack_choices(out, state, assets, i, 0),

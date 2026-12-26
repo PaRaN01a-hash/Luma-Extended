@@ -3899,6 +3899,7 @@ fn keyboard(out: &mut Scene, state: &State, assets: &Assets) {
         match state.keyboard_field {
             TextField::HomeAddress => "Home Assistant server",
             TextField::MoonlightAddress => "PC IPv4 address",
+            TextField::NuvioAddress => "Android IPv4 address or IP:port",
             TextField::Location => language.t("cityPostcode"),
             TextField::Name => language.t("greetingName"),
             TextField::InputName => language.t("inputName"),

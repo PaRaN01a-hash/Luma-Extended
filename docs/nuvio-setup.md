@@ -1,11 +1,22 @@
-# Nuvio Android TV handover (experimental)
+# Nuvio playback destinations (experimental)
 
-Luma Extended does not play Nuvio content itself. It displays up to 20 titles per row from an unlocked Nuvio profile and opens the selected title on a separate Android TV device. The TV switches HDMI only after a successful ADB launch. Use devices and content you are authorised to access.
+Luma Extended displays up to 20 titles per row from an unlocked Nuvio profile. It does not play content itself. Use devices and content you are authorised to access.
+
+Open **Settings → Stacks → Nuvio Continue Watching (or Saved Library) → Playback destination**. Both Nuvio rows share the selected destination.
+
+- **Native Nuvio:** opens the installed `space.nuvio.webos` application with a Nuvio title link in the webOS `contentTarget` launch parameter. Requires a version supporting [title deep links](https://github.com/NuvioMedia/NuvioTVSmart/issues/1144). Older Nuvio releases may open Home instead. Hardware handover testing is pending.
+- **Android device (ADB):** launches the selected title and switches to the chosen HDMI input only after ADB reports success. The new Android address and HDMI controls override existing files; leaving them unset retains the previous setup and key files.
+- **HDMI input only:** switches to the configured HDMI without ADB or any title link.
+- **Custom webOS app:** select an installed app. Optionally enable Nuvio title linking if the app understands the `contentTarget` URI format; otherwise it simply opens the app. The selected app may ignore unsupported parameters.
+
+## Android device setup
+
+No ADB keys or Android setup are needed for native Nuvio, HDMI only or custom apps.
 
 1. Connect the LG TV and Android box to the same trusted local network. Enable Android developer options and legacy TCP ADB debugging. Do not forward the ADB port through your router. TLS wireless debugging pairing is not supported.
 2. On a computer with Android platform-tools, create a dedicated key using adb keygen luma_adbkey. Keep both generated key files private.
 3. Launch Luma Extended once. Find its preferences.json directory (typically /media/developer/com.lunaextended.launcher/). Create a nuvio-adb directory inside it and securely transfer the two key files there.
-4. In nuvio-adb, create plain text files: host (the Android box's private IPv4 address, e.g. 192.168.1.50), hdmi (actual input number 1–4), and optionally port (default 5555).
+4. In Playback destination choose Android device (ADB), select HDMI 1–4, then enter the Android box’s private IPv4 address or IP:port (default 5555). Existing host, hdmi and port text files are still supported as a fallback.
 5. Match the owner/group of preferences.json. From that directory, as root on the TV:
 
        chown -R "$(stat -c '%u:%g' preferences.json)" nuvio-adb

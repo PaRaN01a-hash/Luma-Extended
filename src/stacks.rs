@@ -128,7 +128,7 @@ pub fn compact(source: &str) -> bool {
     matches!(source, "moonlight" | "jellyfin" | "plex" | "nuvio")
 }
 pub fn option_count(source: &str) -> usize {
-    if source == "moonlight" {
+    if source == "nuvio" {8} else if source == "moonlight" {
         7
     } else {
         OPTION_COUNT

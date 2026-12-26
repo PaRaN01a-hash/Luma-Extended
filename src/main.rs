@@ -25,6 +25,7 @@ mod player;
 mod player_backend;
 mod plex;
 mod nuvio;
+mod nuvio_destination;
 mod raster;
 mod renderer;
 #[path = "scroll-preview.rs"]
@@ -390,7 +391,7 @@ fn effects(
             Effect::NuvioCancel => nuvio::cancel(state),
             Effect::NuvioSelect(i) => nuvio::select(state, preferences, i),
             Effect::NuvioSignOut => nuvio::sign_out(state, preferences),
-            Effect::NuvioLaunch(id) => nuvio::launch(state, preferences, id),
+            Effect::NuvioLaunch(id) => nuvio::launch(state, preferences, id, platform),
             Effect::JellyfinDiscover => {
                 let saved = state.preferences.jellyfin.server.clone();
                 jellyfin_service().send(jellyfin::Command::Discover(
