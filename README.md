@@ -168,7 +168,7 @@ Root can improve HDMI detection and app inventory on supported TVs. System takeo
 
 Use the experimental IPKs on this repository’s [Releases](../../releases) page when available. The upstream Homebrew repository installs the original Luma, not this fork. No Homebrew feed is currently offered.
 
-The locally built package is named com.lunaextended.launcher_2.2.174_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
+The locally built package is named com.lunaextended.launcher_2.2.176_arm.ipk. Install a validated test build manually using [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) or ares-install. Leave the original launcher and its autostart unchanged while testing. Companion player and aerial packages must match the fork's app IDs.
 
 ## Build from source
 

@@ -514,3 +514,8 @@ HTML alongside the feed and IPK, so the feed and its description must be publish
 Key modules: `state.rs` focus/preferences, `view.rs` geometry, `renderer.rs` GPU caches/draws,
 `font.rs` lazy metrics/outlines, `vector.rs` GPU mesh upload, `platform.rs` worker/inventory,
 `luna.rs` LS2, `weather*.rs` scheduling/HTTPS/cache, `storage.rs` atomic JSON, and `main.rs` SDL loop.
+
+
+## Local consolidated build
+
+On the maintained ARM64 development host, the shared Node, Cargo, Rust and webOS SDK tools live under the ignored `.build/toolchain/` directory, and the workspace has its own `node_modules/`. Build the complete local configuration with `bash tools/build-extended-local.sh`. Keep local toolchains, credentials and device configuration out of Git and release packages. The standard portable SDK/CI workflow remains supported.

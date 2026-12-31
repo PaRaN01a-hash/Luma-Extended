@@ -9,6 +9,7 @@ pub struct Ui {
     pub profiles: Vec<(u32,String)>, pub linked: bool, pub busy: bool,
     initialized: bool, refreshing: bool, last: Option<Instant>, generation:u64,
     launching:bool,
+    adb_target: Option<AdbTarget>,
 }
 enum Update { Code(String,String), Profiles(Vec<(u32,String)>), Rows(u32,Vec<StackItem>,Vec<StackItem>), Failure(String), Launch(Option<u8>) }
 type Msg=(u64,Update);
@@ -175,6 +176,95 @@ pub fn custom_apps(s:&State)->Vec<&crate::model::App>{
     let mut apps:Vec<_>=s.inventory.apps.iter().filter(|a|crate::model::valid_app_id(&a.id)&&a.id!=crate::platform::APP_ID&&a.id!=crate::platform::HOME_ID&&!a.id.starts_with("com.webos.app.hdmi")&&!crate::scroll_preview::is_placeholder(&a.id)).collect();
     apps.sort_by_cached_key(|a|a.title.to_lowercase());apps
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct AdbTarget {
+    dir: PathBuf,
+    address: Option<(std::net::Ipv4Addr,u16)>,
+    hdmi: Option<u8>,
+}
+struct AdbHelper {
+    child: std::process::Child,
+    input: std::process::ChildStdin,
+    replies: mpsc::Receiver<String>,
+}
+impl AdbHelper {
+    fn start(target:&AdbTarget)->Option<Self>{
+        use std::{io::{BufRead,BufReader},process::{Command,Stdio}};
+        let script=std::env::current_exe().ok()?.parent()?.join("assets/nuvio-adb.cjs");
+        let mut cmd=Command::new("/usr/bin/node");
+        cmd.arg(script).arg(&target.dir).arg("--worker")
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        if let Some((host,port))=target.address{cmd.arg(host.to_string()).arg(port.to_string());}
+        if target.hdmi==Some(1){cmd.env("LUMA_CEC_HDMI","1");}else{cmd.env_remove("LUMA_CEC_HDMI");}
+        let mut child=cmd.spawn().ok()?;
+        let input=child.stdin.take()?;
+        let output=child.stdout.take()?;
+        let (tx,replies)=mpsc::channel();
+        thread::spawn(move||{
+            for line in BufReader::new(output).lines(){
+                let Ok(line)=line else{break};
+                if tx.send(line).is_err(){break}
+            }
+        });
+        Some(Self{child,input,replies})
+    }
+    fn alive(&mut self)->bool{matches!(self.child.try_wait(),Ok(None))}
+    // None means the IPC connection is unusable; don't replay the launch.
+    fn launch(&mut self,uri:&str)->Option<bool>{
+        use std::io::Write;
+        writeln!(self.input,"{uri}").ok()?;
+        self.input.flush().ok()?;
+        match self.replies.recv_timeout(Duration::from_secs(48)).ok()?.as_str(){
+            "OK"=>Some(true), "FAIL"=>Some(false), _=>None
+        }
+    }
+}
+impl Drop for AdbHelper {
+    fn drop(&mut self){let _=self.child.kill();let _=self.child.wait();}
+}
+enum AdbRequest{
+    Configure(Option<AdbTarget>),
+    Launch(AdbTarget,String,u64,u8),
+}
+fn adb_worker()-> &'static mpsc::Sender<AdbRequest>{
+    static WORKER:OnceLock<mpsc::Sender<AdbRequest>>=OnceLock::new();
+    WORKER.get_or_init(||{
+        let (tx,rx)=mpsc::channel();
+        thread::spawn(move||{
+            let mut target:Option<AdbTarget>=None;
+            let mut helper:Option<AdbHelper>=None;
+            while let Ok(request)=rx.recv(){
+                match request{
+                    AdbRequest::Configure(next)=>{
+                        if target!=next{helper=None;target=next;}
+                        if let Some(t)=target.as_ref(){
+                            if helper.as_mut().is_none_or(|h|!h.alive()){helper=AdbHelper::start(t);}
+                        }
+                    }
+                    AdbRequest::Launch(next,uri,g,port)=>{
+                        if !current(g){continue}
+                        if target.as_ref()!=Some(&next){helper=None;target=Some(next.clone());}
+                        if helper.as_mut().is_none_or(|h|!h.alive()){helper=AdbHelper::start(&next);}
+                        let result=helper.as_mut().and_then(|h|h.launch(&uri));
+                        if result.is_none(){helper=None;}
+                        emit(g,Update::Launch((result==Some(true)).then_some(port)));
+                    }
+                }
+            }
+        });
+        tx
+    })
+}
+fn adb_target(s:&State,p:&Path)->Option<AdbTarget>{
+    use crate::nuvio_destination::{Mode,parse_address};
+    let config=&s.preferences.nuvio_destination;
+    if config.mode!=Mode::Android||!s.nuvio.linked||s.preferences.nuvio_profile.is_none()
+        ||!s.preferences.stacks.iter().any(|r|r.source=="nuvio"&&r.show){return None}
+    let address=if config.address.is_empty(){None}else{Some(parse_address(&config.address)?)};
+    let dir=p.with_file_name("nuvio-adb");
+    let legacy=fs::read_to_string(dir.join("hdmi")).ok();
+    Some(AdbTarget{dir,address,hdmi:config.port(legacy.as_deref())})
+}
 pub fn launch(s:&mut State,p:&Path,id:i64,platform:&crate::platform::Platform){
     use crate::nuvio_destination::{Mode,NATIVE_ID,parse_address,title_uri};
     use crate::platform::Request;
@@ -201,18 +291,17 @@ pub fn launch(s:&mut State,p:&Path,id:i64,platform:&crate::platform::Platform){
     let address=if config.address.is_empty(){None}else if let Some(address)=parse_address(&config.address){Some(address)}else{s.notify("Invalid Android LAN address");return};
     s.nuvio.launching=true;s.launching=true;
     let g=s.nuvio.generation;
-    thread::spawn(move||{
-        let ok=std::env::current_exe().ok().and_then(|exe|Some(exe.parent()?.join("assets/nuvio-adb.cjs"))).and_then(|script|{
-            let mut cmd=std::process::Command::new("/usr/bin/node");
-            cmd.arg(script).arg(p).arg(uri);
-            if let Some((host,port))=address{cmd.arg(host.to_string()).arg(port.to_string());}
-            cmd.output().ok()
-        }).is_some_and(|o|o.status.success());
-        emit(g,Update::Launch(ok.then_some(port)));
-    });
+    if adb_worker().send(AdbRequest::Launch(AdbTarget{dir:p,address,hdmi:Some(port)},uri,g,port)).is_err(){
+        emit(g,Update::Launch(None));
+    }
 }
 pub fn tick(s:&mut State,p:&Path,platform:&crate::platform::Platform,visible:bool){
     if !s.nuvio.initialized {s.nuvio.initialized=true;s.nuvio.linked=file(p).exists();}
+    let target=adb_target(s,p);
+    if target!=s.nuvio.adb_target{
+        s.nuvio.adb_target=target.clone();
+        let _=adb_worker().send(AdbRequest::Configure(target));
+    }
     while let Ok((g,u))=channel().1.lock().unwrap().try_recv(){
         if g!=s.nuvio.generation {continue}
         s.dirty=true;

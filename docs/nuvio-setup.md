@@ -25,7 +25,11 @@ No ADB keys or Android setup are needed for native Nuvio, HDMI only or custom ap
 
 6. In Stacks settings, link Nuvio, approve the code on your phone, and select an unlocked profile. The first launch may require accepting a debugging prompt on the Android box.
 
-If launch fails, check the address, port, ADB approval, key ownership and HDMI file. Do not disable profile locks or Android authentication. Disable network debugging and revoke the dedicated key if no longer used.
+While Luma Extended is running with linked, visible Nuvio stacks in Android mode, it preconnects to the configured Android box and reuses the authenticated connection for subsequent launches. It reconnects with bounded backoff on connection loss. A failed or interrupted launch is never automatically replayed; select the title again to retry. If launch fails, check the address, port, ADB approval, key ownership and HDMI file. Do not disable profile locks or Android authentication. Disable network debugging and revoke the dedicated key if no longer used.
+
+## Experimental HDMI-CEC recovery (HDMI 1 only)
+
+Disabled by default. For a compatible, personally authorised Android box, create a private text file named `cec-watchdog.enabled` in the same `nuvio-adb` directory. Its single line must be the selected Android IPv4 address followed by a colon and its configured ADB port (for example `10.42.0.5:5555`). Match the key files' ownership and permissions, then restart Luma. The watchdog only checks while HDMI 1 is foreground; it may briefly toggle Android CEC off and on if recovery is needed. Remove the file and restart Luma to disable it. Changing the device or port requires a new explicit opt-in. Other HDMI inputs are not supported for this experimental feature.
 
 ## Privacy and limits
 
